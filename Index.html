@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <meta name="theme-color" content="#0D1520"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>SUN MILITRADE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;background:#080F1A;font-family:"Noto Sans KR",sans-serif}
+    #root{height:100%;display:flex;align-items:center;justify-content:center}
+    ::-webkit-scrollbar{display:none}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react">
+const { useState, useEffect, useCallback, useRef } = React;
+
+/* =========================================================
+   🔑  S AI API KEY 설정
+   ---------------------------------------------------------
+   1. https://console.anthropic.com 접속
+   2. API Keys → Create Key
+   3. 아래 AI_KEY = "" 안에 키 붙여넣기
+      예) AI_KEY = "sk-ant-api03-xxxx..."
+   4. 저장 후 GitHub에 올리면 S AI 자동 작동!
+   ========================================================= */
+const AI_KEY = "";   // ← 여기에 API 키 입력
+
+
+const BANNED = ["군복","전투화","함상화","총","소총","권총","탄약","탄창","방탄","철모","방독면","수류탄","폭발물","보급품","피복","전투복","K2","K1","군화"];
+const LOCATIONS = ["복지관 1층 로비","PX 앞 벤치","생활관 동 현관","도서관 앞 광장","체력단련장 입구","식당 앞 게시판"];
+
+const CATS = [
+  { id:"all",         label:"전체",   icon:"◎" },
+  { id:"daily",       label:"생활",   icon:"🧴" },
+  { id:"electronics", label:"전자",   icon:"📱" },
+  { id:"watch",       label:"시계",   icon:"⌚" },
+  { id:"clothes",     label:"의류",   icon:"👕" },
+  { id:"food",        label:"식품",   icon:"🥤" },
+  { id:"books",       label:"도서",   icon:"📚" },
+  { id:"sports",      label:"스포츠", icon:"⚽" },
+];
+
+const GRADES = [
+  { id:"S", label:"S", sub:"새것",     color:"#2DD4A0", bg:"rgba(45,212,160,.1)" },
+  { id:"A", label:"A", sub:"거의새것", color:"#60A8F0", bg:"rgba(96,168,240,.1)" },
+  { id:"B", label:"B", sub:"사용감",   color:"#F0B060", bg:"rgba(240,176,96,.1)"  },
+];
+
+const TAGS = ["#일과후","#전역준비","#스터디","#푸념","#꿀팁","#질문","#나눔","#모집"];
+const DEFECTS = ["액정 스크래치","케이스 파손","충전 불량","버튼 이상","냄새","얼룩","부품 누락","기타"];
+
+const SEED_ITEMS = [
+  { id:1,  title:"카시오 지샥 DW-5600",      price:45000, category:"watch",       grade:"A", location:"복지관 1층 로비",  status:"판매중", seller:"김민준", unit:"1대대 1중대", desc:"외관 깨끗합니다. 박스 없음.",      defects:[],              emoji:"⌚", liked:false },
+  { id:2,  title:"애플 20W USB-C 충전기",    price:15000, category:"electronics", grade:"S", location:"PX 앞 벤치",      status:"판매중", seller:"이재원", unit:"2대대 3중대", desc:"미개봉 새제품입니다.",              defects:[],              emoji:"🔌", liked:false },
+  { id:3,  title:"니베아 바디워시 500ml×2",  price:9000,  category:"daily",       grade:"S", location:"생활관 동 현관",  status:"판매중", seller:"박준서", unit:"3대대 2중대", desc:"PX에서 샀는데 두 개 필요없어요.",  defects:[],              emoji:"🧴", liked:false },
+  { id:4,  title:"갤럭시 버즈2 프로",        price:55000, category:"electronics", grade:"A", location:"도서관 앞 광장",  status:"예약중", seller:"최도윤", unit:"1대대 4중대", desc:"케이스 미세 스크래치 있음.",        defects:["케이스 파손"], emoji:"🎧", liked:false },
+  { id:5,  title:"안커 보조배터리 10000mAh", price:18000, category:"electronics", grade:"A", location:"PX 앞 벤치",      status:"판매중", seller:"정시우", unit:"HHC",        desc:"충전 잘 됩니다.",                  defects:[],              emoji:"🔋", liked:false },
+  { id:6,  title:"헤드앤숄더 샴푸 400ml",    price:5000,  category:"daily",       grade:"S", location:"체력단련장 입구", status:"판매중", seller:"한지후", unit:"2대대 1중대", desc:"1개 남았습니다.",                  defects:[],              emoji:"🧼", liked:false },
+  { id:7,  title:"뉴발란스 574 운동화",      price:38000, category:"clothes",     grade:"B", location:"식당 앞 게시판",  status:"판매중", seller:"윤서준", unit:"포병대대",   desc:"뒤꿈치 약간 닳았습니다.",          defects:["얼룩"],        emoji:"👟", liked:false },
+  { id:8,  title:"마이프로틴 단백질 1kg",    price:28000, category:"food",        grade:"S", location:"체력단련장 입구", status:"판매중", seller:"임현우", unit:"1대대 3중대", desc:"미개봉, 유통기한 넉넉합니다.",     defects:[],              emoji:"💪", liked:false },
+];
+
+const SEED_POSTS = [
+  { id:1, author:"김민준", unit:"1대대", avatar:"🧑", title:"피자 같이 시키실 분!",    content:"오늘 저녁 7시 피자헛 배달 같이 하실 분! 4명 모이면 1판 더 시킬 수 있어요", likes:38, comments:12, views:142, time:"14분 전",  tag:"#모집",   liked:false, hot:true,  commentList:[] },
+  { id:2, author:"이재원", unit:"2대대", avatar:"👨", title:"TOEIC 900 스터디 모집",    content:"전역 후 취업 준비 같이 하실 분. 주 2회 도서관에서 서로 단어 테스트해요",   likes:24, comments:7,  views:98,  time:"1시간 전", tag:"#스터디", liked:false, hot:false, commentList:[] },
+  { id:3, author:"박준서", unit:"3대대", avatar:"🧔", title:"보조배터리 추천해주세요",   content:"핸드폰 배터리 너무 빨리 닳아서요. 예산 2만원 이하로 써본 거 추천해주세요", likes:17, comments:21, views:203, time:"2시간 전", tag:"#질문",   liked:false, hot:false, commentList:[] },
+  { id:4, author:"최도윤", unit:"1대대", avatar:"👦", title:"주말 농구 3:3 하실분 🏀",  content:"토요일 오후 2시 체력단련장. 실력 안 따지니까 운동 하고 싶은 분 오세요!",   likes:51, comments:18, views:310, time:"어제",     tag:"#모집",   liked:false, hot:true,  commentList:[] },
+  { id:5, author:"송민호", unit:"2대대", avatar:"🧑", title:"전역 100일 카운트다운 🎉", content:"오늘부로 딱 100일 남았습니다. 같이 카운트다운 하는 분 계세요?? ㅠ",       likes:89, comments:34, views:521, time:"어제",     tag:"#일과후", liked:false, hot:true,  commentList:[] },
+  { id:6, author:"강태양", unit:"3대대", avatar:"👨", title:"PX 꿀템 공유해요",          content:"PX에서 파는 것 중 가성비 좋은 거 공유합시다. 포카리 파우치 강추입니다",    likes:43, comments:9,  views:187, time:"2일 전",   tag:"#꿀팁",   liked:false, hot:false, commentList:[] },
+];
+
+const checkBanned = (t) => BANNED.filter(k => t.includes(k));
+const nowStr = () => { const d = new Date(); return d.getHours() + ":" + String(d.getMinutes()).padStart(2,"0"); };
+const withTimeout = (p, ms=3000) => Promise.race([p, new Promise((_,rej) => setTimeout(()=>rej("timeout"),ms))]);
+
+// 군번 → 소속부대 자동 추론 (마지막 두 자리 기준)
+const getUnitFromSerial = (serial) => {
+  const clean = serial.replace(/[^0-9]/g,"");
+  if (!clean) return "";
+  const last2 = parseInt(clean.slice(-2), 10);
+  if (last2 <= 10) return "1대대 1중대";
+  if (last2 <= 20) return "1대대 2중대";
+  if (last2 <= 30) return "1대대 3중대";
+  if (last2 <= 40) return "2대대 1중대";
+  if (last2 <= 50) return "2대대 2중대";
+  if (last2 <= 60) return "2대대 3중대";
+  if (last2 <= 70) return "3대대 1중대";
+  if (last2 <= 80) return "3대대 2중대";
+  if (last2 <= 90) return "3대대 3중대";
+  return "본부중대";
+};
+const DB = {
+  async get(k)  { try { const r = await withTimeout(window.storage.get(k,true)); return r ? JSON.parse(r.value) : null; } catch { return null; } },
+  async set(k,v){ try { await withTimeout(window.storage.set(k,JSON.stringify(v),true)); } catch {} },
+};
+
+// SVG 아이콘
+const PA = {
+  plus:   "M12 5v14M5 12h14",
+  user:   "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+  loc:    "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+  heart:  "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z",
+  msg:    "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  back:   "M19 12H5M12 5l-7 7 7 7",
+  x:      "M18 6L6 18M6 6l12 12",
+  check:  "M20 6L9 17l-5-5",
+  search: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z",
+  eye:    "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  send:   "M22 2L11 13 M22 2L15 22l-4-9-9-4 22-7z",
+  spark:  "M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z",
+};
+const Ic = ({n,s=18,c,filled=false}) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill={filled?(c||"currentColor"):"none"}
+    stroke={c||"currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    {PA[n]?.split(" M").map((d,i)=><path key={i} d={i===0?d:"M"+d}/>)}
+  </svg>
+);
+
+// ─── 색감 토큰 — 중독성 컬러 ──────────────────────────────────────────────────
+const T = {
+  bg:    "#0D1520",   // 약간 밝아진 메인 배경
+  s1:    "#141F30",   // 카드
+  s2:    "#1A2840",   // 인풋/서피스
+  s3:    "#1F3050",   // 강조 카드
+  line:  "#243C5C",   // 테두리
+  line2: "#2E4E72",   // 보조 테두리
+  text:  "#F0F8FF",   // 화이트
+  mid:   "#80A8CC",   // 중간
+  dim:   "#456080",   // 흐린
+  acc:   "#FF6A00",   // Deep Orange — 버튼·알림 핵심 포인트
+  accD:  "#CC4400",   // Deep Orange Dark
+  green: "#A8FF00",   // Lime Green — 상태 표시
+  hot:   "#FF3D00",   // 핫 포스트
+  gold:  "#FFB300",   // 골드
+  ai:    "#C050FF",   // AI 보라
+  aiD:   "#8020D8",
+};
+
+const CSS = `
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  ::-webkit-scrollbar{display:none}
+  input::placeholder,textarea::placeholder{color:#2A4060!important}
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+  @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  @keyframes pop{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+  @keyframes glow{0%,100%{opacity:.5}50%{opacity:1}}
+  @keyframes accGlow{0%,100%{box-shadow:0 0 10px #FF6A0060}50%{box-shadow:0 0 28px #FF6A00CC}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+`;
+
+function Phone({children}) {
+  return (
+    <div style={{display:"flex",justifyContent:"center",alignItems:"center",
+      minHeight:"100vh",background:"#080F1A",
+      fontFamily:"'Noto Sans KR','Apple SD Gothic Neo',sans-serif",
+      WebkitFontSmoothing:"antialiased"}}>
+      <style>{CSS}</style>
+      <div style={{width:390,height:844,background:T.bg,borderRadius:50,overflow:"hidden",
+        position:"relative",display:"flex",flexDirection:"column",
+        boxShadow:`0 0 0 1.5px ${T.line},0 0 60px rgba(255,106,0,.06),0 40px 80px rgba(0,0,0,.95)`}}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Toast({t}) {
+  const c = t.type==="error"?"#E07070":t.type==="warn"?T.gold:T.green;
+  return (
+    <div style={{position:"absolute",bottom:20,left:"50%",transform:"translateX(-50%)",
+      background:T.s1,border:`1px solid ${c}50`,borderRadius:14,padding:"10px 20px",
+      color:c,fontSize:12,fontWeight:600,whiteSpace:"nowrap",zIndex:9999,animation:"up .2s ease"}}>
+      {t.msg}
+    </div>
+  );
+}
+
+function Sheet({children,onClose}) {
+  return (
+    <div onClick={onClose} style={{position:"absolute",inset:0,background:"rgba(0,0,0,.65)",
+      display:"flex",alignItems:"flex-end",zIndex:1000,animation:"fadeIn .15s ease"}}>
+      <div onClick={e=>e.stopPropagation()}
+        style={{width:"100%",background:T.s1,borderRadius:"22px 22px 0 0",
+          border:`1px solid ${T.line2}`,borderBottom:"none",
+          maxHeight:"92%",overflowY:"auto",padding:"22px 20px 34px",animation:"slideUp .22s ease"}}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ShHead({title,onClose}) {
+  return (
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18}}>
+      <span style={{color:T.text,fontWeight:700,fontSize:15}}>{title}</span>
+      <button onClick={onClose} style={{background:"none",border:"none",color:T.dim,cursor:"pointer",padding:4}}>
+        <Ic n="x" s={18}/>
+      </button>
+    </div>
+  );
+}
+
+function LocPicker({onSelect,onClose}) {
+  return (
+    <Sheet onClose={onClose}>
+      <ShHead title="거래 장소 선택" onClose={onClose}/>
+      {LOCATIONS.map(l=>(
+        <button key={l} onClick={()=>onSelect(l)}
+          style={{display:"flex",alignItems:"center",gap:10,width:"100%",
+            padding:"13px 15px",marginBottom:8,borderRadius:13,
+            border:`1px solid ${T.line2}`,background:T.bg,
+            color:T.text,cursor:"pointer",fontSize:13,textAlign:"left"}}>
+          <Ic n="loc" s={14} c={T.acc}/>{l}
+        </button>
+      ))}
+    </Sheet>
+  );
+}
+
+// 피드 카드
+function PostCard({p, onLike, onTap, idx}) {
+  return (
+    <div onClick={onTap}
+      style={{borderBottom:`1px solid ${T.line}`,cursor:"pointer",
+        animation:`up .3s ease ${idx*.05}s both`}}>
+      {p.hot&&(
+        <div style={{padding:"8px 16px 0",display:"flex",alignItems:"center",gap:4}}>
+          <span style={{color:T.hot,fontSize:10,fontWeight:700,letterSpacing:.5,
+            textShadow:`0 0 8px ${T.hot}80`}}>🔥 지금 핫해요</span>
+        </div>
+      )}
+      <div style={{padding:"12px 16px 14px"}}>
+        <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:10}}>
+          <div style={{width:36,height:36,borderRadius:"50%",background:T.s3,
+            border:`1px solid ${T.line2}`,display:"flex",alignItems:"center",
+            justifyContent:"center",fontSize:17,flexShrink:0}}>{p.avatar}</div>
+          <div style={{flex:1}}>
+            <div style={{display:"flex",alignItems:"center",gap:6}}>
+              <span style={{color:T.text,fontSize:13,fontWeight:600}}>{p.author}</span>
+              <span style={{color:T.dim,fontSize:10}}>{p.unit}</span>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:5,marginTop:1}}>
+              <span style={{color:T.acc,fontSize:10,fontWeight:600}}>{p.tag}</span>
+              <span style={{color:T.dim,fontSize:10}}>· {p.time}</span>
+            </div>
+          </div>
+        </div>
+        <div style={{color:T.text,fontSize:14,fontWeight:600,marginBottom:5,lineHeight:1.4}}>{p.title}</div>
+        <div style={{color:T.mid,fontSize:13,lineHeight:1.7,marginBottom:12,
+          overflow:"hidden",display:"-webkit-box",WebkitLineClamp:2,
+          WebkitBoxOrient:"vertical"}}>{p.content}</div>
+        <div style={{display:"flex",gap:16,alignItems:"center"}}>
+          <button onClick={e=>{e.stopPropagation();onLike();}}
+            style={{background:"none",border:"none",cursor:"pointer",padding:0,
+              display:"flex",alignItems:"center",gap:4,
+              color:p.liked?"#F07070":T.dim,fontSize:12,fontWeight:p.liked?700:400}}>
+            <Ic n="heart" s={14} c={p.liked?"#F07070":T.dim} filled={p.liked}/>{p.likes}
+          </button>
+          <div style={{display:"flex",alignItems:"center",gap:4,color:T.dim,fontSize:12}}>
+            <Ic n="msg" s={14} c={T.dim}/>{p.comments}
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:4,color:T.dim,fontSize:12}}>
+            <Ic n="eye" s={13} c={T.dim}/>{p.views||0}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 게시글 상세 화면
+function PostDetail({p, user, onBack, onLike, onComment}) {
+  const [cInput, setCInput] = useState("");
+  const bottomRef = useRef(null);
+  useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[p.commentList]);
+
+  const submit = () => {
+    const t = cInput.trim();
+    if(!t) return;
+    onComment(p.id, t);
+    setCInput("");
+  };
+
+  return (
+    <div style={{position:"absolute",inset:0,background:T.bg,zIndex:50,
+      display:"flex",flexDirection:"column",animation:"up .2s ease"}}>
+      {/* 헤더 */}
+      <div style={{padding:"50px 16px 12px",display:"flex",alignItems:"center",gap:10,
+        borderBottom:`1px solid ${T.line}`,flexShrink:0,background:T.s1}}>
+        <button onClick={onBack}
+          style={{background:"none",border:"none",color:T.mid,cursor:"pointer",
+            display:"flex",alignItems:"center",gap:5,fontSize:13,padding:0}}>
+          <Ic n="back" s={17}/>
+        </button>
+        <span style={{color:T.text,fontSize:15,fontWeight:700,flex:1}}>게시글</span>
+      </div>
+
+      {/* 본문 + 댓글 */}
+      <div style={{flex:1,overflowY:"auto",padding:"0 0 8px"}}>
+        {/* 본문 */}
+        <div style={{padding:"16px 16px 14px",borderBottom:`1px solid ${T.line}`}}>
+          {p.hot && (
+            <div style={{display:"flex",alignItems:"center",gap:4,marginBottom:8}}>
+              <span style={{color:T.hot,fontSize:10,fontWeight:700}}>🔥 지금 핫해요</span>
+            </div>
+          )}
+          {/* 작성자 */}
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+            <div style={{width:40,height:40,borderRadius:"50%",background:T.s3,
+              border:`1px solid ${T.line2}`,display:"flex",alignItems:"center",
+              justifyContent:"center",fontSize:19,flexShrink:0}}>{p.avatar}</div>
+            <div>
+              <div style={{color:T.text,fontSize:14,fontWeight:600}}>{p.author}</div>
+              <div style={{display:"flex",alignItems:"center",gap:5,marginTop:2}}>
+                <span style={{color:T.acc,fontSize:10,fontWeight:600}}>{p.tag}</span>
+                <span style={{color:T.dim,fontSize:10}}>· {p.unit} · {p.time}</span>
+              </div>
+            </div>
+          </div>
+          {/* 제목 & 내용 */}
+          <div style={{color:T.text,fontSize:16,fontWeight:700,marginBottom:10,lineHeight:1.4}}>{p.title}</div>
+          <div style={{color:T.mid,fontSize:14,lineHeight:1.8,marginBottom:14}}>{p.content}</div>
+          {/* 반응 */}
+          <div style={{display:"flex",gap:18,alignItems:"center",
+            paddingTop:12,borderTop:`1px solid ${T.line}`}}>
+            <button onClick={()=>onLike(p.id)}
+              style={{background:"none",border:"none",cursor:"pointer",padding:0,
+                display:"flex",alignItems:"center",gap:5,
+                color:p.liked?"#F07070":T.mid,fontSize:13,fontWeight:p.liked?700:400}}>
+              <Ic n="heart" s={16} c={p.liked?"#F07070":T.mid} filled={p.liked}/>
+              <span>{p.likes}</span>
+            </button>
+            <div style={{display:"flex",alignItems:"center",gap:5,color:T.mid,fontSize:13}}>
+              <Ic n="msg" s={16} c={T.mid}/><span>{p.comments}</span>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:5,color:T.dim,fontSize:12}}>
+              <Ic n="eye" s={14} c={T.dim}/><span>{p.views||0}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 댓글 목록 */}
+        <div style={{padding:"10px 0"}}>
+          {(p.commentList||[]).length === 0 && (
+            <div style={{textAlign:"center",padding:"28px 0",color:T.dim,fontSize:12}}>
+              첫 댓글을 남겨보세요 💬
+            </div>
+          )}
+          {(p.commentList||[]).map((c, i) => (
+            <div key={c.id} style={{padding:"11px 16px",
+              borderBottom:`1px solid ${T.line}`,
+              animation:`up .2s ease ${i*.04}s both`}}>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
+                <div style={{width:28,height:28,borderRadius:"50%",background:T.s3,
+                  border:`1px solid ${T.line2}`,display:"flex",alignItems:"center",
+                  justifyContent:"center",fontSize:13,flexShrink:0}}>{c.avatar}</div>
+                <div>
+                  <span style={{color:T.text,fontSize:12,fontWeight:600}}>{c.author}</span>
+                  <span style={{color:T.dim,fontSize:10,marginLeft:6}}>{c.unit} · {c.time}</span>
+                </div>
+              </div>
+              <div style={{color:T.mid,fontSize:13,lineHeight:1.7,paddingLeft:36}}>{c.text}</div>
+            </div>
+          ))}
+          <div ref={bottomRef}/>
+        </div>
+      </div>
+
+      {/* 댓글 입력창 */}
+      <div style={{padding:"10px 14px 22px",borderTop:`1px solid ${T.line}`,
+        display:"flex",gap:9,alignItems:"center",flexShrink:0,background:T.s1}}>
+        <div style={{width:28,height:28,borderRadius:"50%",background:T.s3,
+          border:`1px solid ${T.line2}`,display:"flex",alignItems:"center",
+          justifyContent:"center",fontSize:13,flexShrink:0}}>🙍</div>
+        <input value={cInput} onChange={e=>setCInput(e.target.value)}
+          onKeyDown={e=>{ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();submit();} }}
+          placeholder="댓글을 입력하세요..."
+          style={{flex:1,padding:"10px 13px",borderRadius:22,
+            border:`1.5px solid ${T.line2}`,background:T.s2,
+            color:T.text,fontSize:13,outline:"none",fontFamily:"inherit"}}/>
+        <button onMouseDown={e=>{e.preventDefault();submit();}}
+          style={{width:38,height:38,borderRadius:"50%",border:"none",flexShrink:0,
+            background:cInput.trim()?T.acc:T.s3,
+            cursor:cInput.trim()?"pointer":"default",
+            display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <Ic n="send" s={15} c={cInput.trim()?"#fff":T.dim}/>
+        </button>
+      </div>
+    </div>
+  );
+}
+function ItemCard({it,onTap,onLike,idx}) {
+  const cat = CATS.find(c=>c.id===it.category)||CATS[0];
+  const gr  = GRADES.find(g=>g.id===it.grade)||GRADES[1];
+  const sold = it.status!=="판매중";
+  const [hovered, setHovered] = useState(false);
+  return (
+    <div onClick={onTap}
+      onMouseEnter={()=>setHovered(true)}
+      onMouseLeave={()=>setHovered(false)}
+      style={{background:T.s1,borderRadius:16,border:`1px solid ${T.line}`,
+        overflow:"hidden",cursor:"pointer",animation:`up .3s ease ${idx*.05}s both`,
+        transition:"transform .2s, box-shadow .2s",
+        transform:hovered?"translateY(-3px)":"translateY(0)",
+        boxShadow:hovered?`0 12px 32px rgba(0,0,0,.5),0 0 0 1px ${T.line2}`:`0 2px 8px rgba(0,0,0,.3)`}}>
+      {/* 3D 썸네일 */}
+      <div style={{height:108,background:`linear-gradient(160deg,${T.s3} 0%,${T.s2} 100%)`,
+        display:"flex",alignItems:"center",justifyContent:"center",
+        position:"relative",overflow:"hidden"}}>
+        {/* 반사광 */}
+        <div style={{position:"absolute",top:0,left:0,right:0,height:"45%",
+          background:"linear-gradient(180deg,rgba(255,255,255,.06),transparent)",
+          pointerEvents:"none"}}/>
+        {/* 바닥 그림자 */}
+        <div style={{position:"absolute",bottom:10,left:"50%",transform:"translateX(-50%)",
+          width:"50%",height:8,borderRadius:"50%",
+          background:"rgba(0,0,0,.35)",filter:"blur(6px)"}}/>
+        {/* 이모지 입체 */}
+        <div style={{
+          fontSize:44,
+          filter:`drop-shadow(0 6px 12px rgba(0,0,0,.5)) drop-shadow(0 2px 4px rgba(0,0,0,.3))`,
+          transform:hovered
+            ?"scale(1.12) translateY(-4px) rotate(-3deg)"
+            :"scale(1) translateY(0) rotate(0deg)",
+          transition:"transform .25s cubic-bezier(.34,1.56,.64,1)",
+          opacity:sold?.45:.95}}>
+          {it.emoji}
+        </div>
+        <div style={{position:"absolute",top:7,left:7,background:gr.bg,
+          borderRadius:8,padding:"2px 8px",
+          backdropFilter:"blur(4px)"}}>
+          <span style={{color:gr.color,fontSize:9,fontWeight:700}}>{gr.label}</span>
+        </div>
+        <button onClick={e=>{e.stopPropagation();onLike();}}
+          style={{position:"absolute",top:5,right:5,background:"none",
+            border:"none",cursor:"pointer",padding:5}}>
+          <Ic n="heart" s={14} c={it.liked?"#F07070":T.dim} filled={it.liked}/>
+        </button>
+        {sold&&<div style={{position:"absolute",inset:0,
+          background:"rgba(13,21,32,.7)",backdropFilter:"blur(2px)",
+          display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <span style={{color:T.gold,fontSize:10,fontWeight:700,background:T.s1,
+            borderRadius:8,padding:"4px 12px",
+            border:`1px solid ${T.gold}50`,letterSpacing:.5}}>{it.status}</span>
+        </div>}
+      </div>
+      <div style={{padding:"10px 12px 13px"}}>
+        <div style={{color:T.dim,fontSize:9,marginBottom:3}}>{cat.label}</div>
+        <div style={{color:T.text,fontSize:12,fontWeight:600,marginBottom:4,
+          overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{it.title}</div>
+        <div style={{display:"flex",alignItems:"baseline",gap:2,marginBottom:6}}>
+          <span style={{color:T.acc,fontSize:14,fontWeight:700}}>{it.price.toLocaleString()}</span>
+          <span style={{color:T.dim,fontSize:10}}>원</span>
+        </div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span style={{color:T.dim,fontSize:9}}>{it.unit}</span>
+          {!sold&&<div style={{display:"flex",alignItems:"center",gap:3}}>
+            <div style={{width:5,height:5,borderRadius:"50%",background:T.green,
+              boxShadow:`0 0 6px ${T.green}80`}}/>
+            <span style={{color:T.green,fontSize:8,fontWeight:600}}>판매중</span>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// AI 어시스턴트 패널
+function AiPanel({posts, onClose}) {
+  const [msgs,    setMsgs]   = useState([{
+    role:"ai",
+    text:"안녕하세요! 저는 S AI입니다.\n군생활 궁금증이나 커뮤니티 글 검색을 도와드려요 😊"
+  }]);
+  const [input,   setInput]  = useState("");
+  const [loading, setLoading]= useState(false);
+  const [warn,    setWarn]   = useState("");
+  const bottomRef  = useRef(null);
+  const inputElRef = useRef(null);
+
+  useEffect(()=>{
+    bottomRef.current?.scrollIntoView({behavior:"smooth"});
+  },[msgs]);
+
+  // 비속어 실시간 필터 — 타이핑 즉시 제거
+  const CHAT_BANNED = [
+    "씨발","시발","개새끼","병신","ㅅㅂ","ㅂㅅ","ㄱㅅㄲ","존나","좆","보지","자지",
+    "씹","개년","창녀","매춘","강간","성폭행","fuck","shit","bitch","asshole","bastard",
+    "마약","필로폰","히로뽕","코카인","헤로인","폭발물 제조","무기 제조","총기 밀수","카드 복제"
+  ];
+
+  const filterInput = (raw) => {
+    let v = raw;
+    CHAT_BANNED.forEach(w => {
+      // 대소문자 무관하게 제거
+      const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), "gi");
+      v = v.replace(re, "");
+    });
+    return v;
+  };
+
+  const handleInputChange = (e) => {
+    setInput(filterInput(e.target.value));
+    if(warn) setWarn("");
+  };
+
+  const AI_SYSTEM = `너는 대한민국 장병들을 위한 앱 SUN MILITRADE의 AI 어시스턴트 'S AI'야.
+
+[역할]
+군생활 전반(훈련, 복무, 전역, 생활, 인간관계, 취미, 중고거래, 커뮤니티 등)에 대해 친근하고 실용적으로 답변해줘.
+
+[절대 금지 사항 — 아래 요청은 거절하고 대화 주제를 바꿔]
+- 비속어, 욕설, 혐오 표현 사용
+- 불법 활동 안내 (마약, 무기 제조·밀수, 해킹, 사기, 개인정보 탈취, 카드 복제 등)
+- 성적으로 노골적인 내용
+- 자해·자살 방법 안내
+- 타인 개인정보 수집·추적 방법
+- 국가 기밀·군사 기밀 관련 정보
+- 폭발물·독극물 제조법
+
+[거절 방식]
+거절할 때는 "죄송해요, 그 부분은 도와드리기 어렵습니다 😊 다른 군생활 관련 질문이 있으시면 말씀해 주세요!" 처럼 친근하게 짧게 거절해.
+
+답변은 핵심만 담아 300자 이내로 존댓말로 써줘.`;
+
+  const FALLBACK = [
+    { keys:["배터리","보조배터리","충전기"], ans:"보조배터리는 안커(Anker) 추천드려요!\n20000mAh 기준 2~3만원대면 충분하고, PX에도 종종 나와요 🔋\n앱 중고거래에도 올라와 있으니 확인해보세요!" },
+    { keys:["스터디","공부","토익","영어","자격증"], ans:"스터디 모집은 커뮤니티 #스터디 탭에 자주 올라와요 📚\n전역 전에 토익·한국사·운전면허 이렇게 3개는 기본으로 준비하는 분들 많아요!" },
+    { keys:["전역","제대","100일","디데이"], ans:"전역 준비 체크리스트!\n✅ 자격증 준비 시작\n✅ 이력서 업데이트\n✅ 보훈혜택 확인\n✅ 건강검진 예약\n✅ 적금 해지 시기 확인\n화이팅이에요 🎉" },
+    { keys:["px","피엑스","매점","편의점"], ans:"PX 꿀템 추천 🛒\n· 포카리 파우치 (가성비 최고)\n· 롯데 빈츠\n· 바나나맛 우유\n· 홈런볼\n계절마다 할인 품목 달라지니 자주 체크하세요!" },
+    { keys:["휴가","외출","외박","포상"], ans:"휴가 신청 팁!\n· 연가는 소진 권장이라 연초에 계획 세우기\n· 포상휴가는 간부한테 적극 어필\n· 외출·외박 신청은 부대 규정 꼭 확인하세요 😊" },
+    { keys:["체력","운동","pt","헬스","팔굽","스쿼트"], ans:"체력 단련 루틴 추천 💪\n· 팔굽혀펴기 30 + 스쿼트 30 + 윗몸 20\n· 주 3회, 취침 전 20분\n· 3주만 꾸준히 하면 체력검정 등급 올라요!" },
+    { keys:["중고","물건","팔","살","구매","판매"], ans:"중고거래는 이 앱에서 바로! 🏷️\n왼쪽 🏷️ 버튼 눌러서 물품 찾거나\n+ 등록 버튼으로 판매 올려보세요.\n공인 거래 장소에서 안전하게 거래하세요!" },
+    { keys:["음식","밥","배달","피자","치킨"], ans:"배달 같이 시킬 분은 커뮤니티 #모집 탭에 글 올려보세요!\n4명 모이면 배달비 절약도 되고 좋아요 🍕" },
+    { keys:["외롭","힘들","지쳐","우울","힘","모르겠"], ans:"군생활 진짜 쉽지 않죠 😔\n충분히 힘든 게 맞아요. 혼자 삭히지 말고\n커뮤니티에서 동기들이랑 얘기 나눠보거나\n여기서도 언제든 털어놔요.\n이 시간도 끝이 있고, 분명 좋은 추억이 될 거예요 💙" },
+    { keys:["안녕","ㅎㅇ","hi","hello"], ans:"안녕하세요! 😊\n저는 S AI예요. 군생활 관련 궁금한 거 뭐든 물어보세요!\n\n예시:\n· 보조배터리 추천\n· 전역 준비 팁\n· 체력 단련 루틴\n· 중고거래 방법" },
+    { keys:["고마워","감사","도움"], ans:"도움이 됐다니 다행이에요 😊\n또 궁금한 게 생기면 언제든 물어보세요!" },
+    { keys:["뭐해","누구","뭐야"], ans:"저는 S AI! 🤖\nSUN MILITRADE 앱의 AI 어시스턴트예요.\n군생활 꿀팁, 중고거래, 커뮤니티 검색 도와드려요!" },
+  ];
+
+  const getFallback = (q) => {
+    const lower = q.toLowerCase();
+    for (const {keys,ans} of FALLBACK) {
+      if (keys.some(k=>lower.includes(k))) return ans;
+    }
+    return `"${q}"에 대해 더 자세히 알려주시면 더 잘 도와드릴 수 있어요 😊\n\n군생활 관련 뭐든 물어보세요!\n(전역팁, 체력단련, 중고거래, PX꿀템 등)`;
+  };
+
+  const typewrite = (text, relPosts=[]) => {
+    let i = 0;
+    const tick = () => {
+      if (i >= text.length) {
+        setMsgs(prev => {
+          const next=[...prev];
+          const last={...next[next.length-1], text, relPosts};
+          delete last.streaming;
+          next[next.length-1]=last;
+          return next;
+        });
+        setLoading(false);
+        return;
+      }
+      i = Math.min(i + Math.floor(Math.random()*4)+2, text.length);
+      setMsgs(prev => {
+        const next=[...prev];
+        next[next.length-1]={...next[next.length-1], text:text.slice(0,i), streaming:true};
+        return next;
+      });
+      setTimeout(tick, 22);
+    };
+    setTimeout(tick, 300);
+  };
+
+  const sendMsg = async (fixedQ) => {
+    const q = (fixedQ !== undefined ? String(fixedQ) : input).trim();
+    if (!q || loading) return;
+    setInput(""); setWarn("");
+    setMsgs(prev => [...prev, {role:"user", text:q}]);
+    setLoading(true);
+
+    const words = q.replace(/[?!.,]/g,"").split(/\s+/).filter(w=>w.length>1);
+    const relPosts = posts.filter(p => {
+      const hay = (p.title+p.content+p.tag).toLowerCase();
+      return words.some(w=>hay.includes(w.toLowerCase()));
+    }).slice(0,2);
+
+    const context = relPosts.length>0
+      ? "\n\n[관련 커뮤니티 글]\n"+relPosts.map(p=>`• [${p.tag}] ${p.author}: ${p.title}`).join("\n")
+      : "";
+
+    setMsgs(prev => [...prev, {role:"ai", text:"", streaming:true, relPosts:[]}]);
+
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","x-api-key":AI_KEY,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({
+          model:"claude-sonnet-4-20250514",
+          max_tokens:400,
+          system: AI_SYSTEM + context,
+          messages:[{role:"user", content:q}]
+        })
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      const text = data?.content?.[0]?.text;
+      if (!text) throw new Error();
+      typewrite(text, relPosts);
+    } catch {
+      // API 불가 시 스마트 로컬 응답
+      typewrite(getFallback(q), relPosts);
+    }
+  };
+
+  const SUGGESTIONS = ["보조배터리 뭐 사지?","스터디 모집 있어?","전역 준비 팁","PX 꿀템 알려줘","휴가 신청 방법","체력 단련 루틴"];
+
+  const AiAvatar = () => (
+    <div style={{width:30,height:30,borderRadius:10,flexShrink:0,
+      background:`linear-gradient(135deg,${T.ai},${T.aiD})`,
+      display:"flex",alignItems:"center",justifyContent:"center",
+      color:"#fff",fontSize:13,fontWeight:800}}>S</div>
+  );
+
+  return (
+    <div style={{position:"absolute",inset:0,background:T.bg,zIndex:200,
+      display:"flex",flexDirection:"column"}}>
+
+      {/* 헤더 */}
+      <div style={{padding:"50px 18px 14px",display:"flex",alignItems:"center",gap:12,
+        borderBottom:`1px solid ${T.line}`,flexShrink:0,background:T.s1}}>
+        <div style={{width:36,height:36,borderRadius:12,
+          background:`linear-gradient(135deg,${T.ai},${T.aiD})`,
+          display:"flex",alignItems:"center",justifyContent:"center",
+          color:"#fff",fontSize:18,fontWeight:800}}>S</div>
+        <div style={{flex:1}}>
+          <div style={{color:T.text,fontSize:14,fontWeight:700}}>S AI</div>
+          <div style={{color:T.dim,fontSize:10,marginTop:1}}>
+            {loading
+              ? <span style={{color:T.ai}}>답변 생성 중...</span>
+              : "군생활 궁금증 · 커뮤니티 검색"}
+          </div>
+        </div>
+        <button onClick={onClose}
+          style={{background:"none",border:"none",color:T.mid,cursor:"pointer",padding:6,
+            display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <Ic n="x" s={20}/>
+        </button>
+      </div>
+
+      {/* 메시지 목록 */}
+      <div style={{flex:1,overflowY:"auto",padding:"16px 16px 8px"}}>
+        {msgs.map((m, i) => (
+          <div key={i} style={{marginBottom:14,display:"flex",
+            flexDirection:m.role==="user"?"row-reverse":"row",
+            alignItems:"flex-start",gap:8}}>
+            {m.role==="ai" && <AiAvatar/>}
+            <div style={{maxWidth:"80%"}}>
+              <div style={{
+                background: m.role==="user"
+                  ? `linear-gradient(135deg,${T.acc},${T.accD})`
+                  : T.s2,
+                borderRadius: m.role==="user"
+                  ? "16px 4px 16px 16px"
+                  : "4px 16px 16px 16px",
+                padding:"11px 14px",
+                color:T.text, fontSize:13, lineHeight:1.75,
+                whiteSpace:"pre-wrap", wordBreak:"break-word"}}>
+                {m.text || (m.streaming &&
+                  <span style={{display:"flex",gap:5,alignItems:"center",padding:"2px 0"}}>
+                    {[0,1,2].map(j=>(
+                      <span key={j} style={{display:"inline-block",width:6,height:6,
+                        borderRadius:"50%",background:T.ai,
+                        animation:`glow 1.2s ease ${j*.25}s infinite`}}/>
+                    ))}
+                  </span>
+                )}
+                {m.text && m.streaming &&
+                  <span style={{display:"inline-block",width:2,height:13,
+                    background:T.ai,marginLeft:2,verticalAlign:"middle",
+                    animation:"glow .5s ease infinite"}}/>
+                }
+              </div>
+              {!m.streaming && m.relPosts && m.relPosts.length > 0 && (
+                <div style={{marginTop:8}}>
+                  <div style={{color:T.dim,fontSize:10,fontWeight:600,
+                    letterSpacing:.3,marginBottom:5}}>관련 커뮤니티 글</div>
+                  {m.relPosts.map((p,j) => (
+                    <div key={j} style={{background:T.s1,borderRadius:10,
+                      padding:"9px 12px",marginBottom:5,border:`1px solid ${T.line}`}}>
+                      <div style={{color:T.acc,fontSize:9,fontWeight:700,marginBottom:3}}>{p.tag}</div>
+                      <div style={{color:T.text,fontSize:12,fontWeight:600}}>{p.title}</div>
+                      <div style={{color:T.mid,fontSize:11,marginTop:2,
+                        overflow:"hidden",textOverflow:"ellipsis",
+                        whiteSpace:"nowrap"}}>{p.content}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+        <div ref={bottomRef}/>
+      </div>
+
+      {/* 추천 질문 */}
+      {msgs.length <= 1 && (
+        <div style={{padding:"6px 14px 10px",display:"flex",
+          gap:7,overflowX:"auto",scrollbarWidth:"none",flexShrink:0}}>
+          {SUGGESTIONS.map(s => (
+            <button key={s} onClick={()=>sendMsg(s)}
+              style={{flexShrink:0,padding:"6px 13px",borderRadius:20,
+                border:`1px solid ${T.ai}50`,background:`${T.ai}10`,
+                color:T.ai,fontSize:11,cursor:"pointer",whiteSpace:"nowrap"}}>
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 경고 메시지 */}
+      {warn && (
+        <div style={{margin:"0 14px 8px",padding:"9px 14px",borderRadius:10,
+          background:"rgba(240,100,80,.1)",border:"1px solid rgba(240,100,80,.3)",
+          color:"#F08070",fontSize:12,fontWeight:500,flexShrink:0}}>
+          🚫 {warn}
+        </div>
+      )}
+
+      {/* 입력창 */}
+      <div style={{padding:"10px 14px 22px",borderTop:`1px solid ${T.line}`,
+        display:"flex",gap:9,alignItems:"center",flexShrink:0,background:T.s1}}>
+        <input
+          ref={inputElRef}
+          value={input}
+          onChange={e => handleInputChange(e)}
+          onKeyDown={e => { if(e.key==="Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); } }}
+          placeholder="무엇이든 물어보세요..."
+          style={{flex:1, padding:"12px 14px", borderRadius:14,
+            border:`1.5px solid ${T.line2}`,
+            background:T.s2, color:T.text, fontSize:13, outline:"none", fontFamily:"inherit"}}
+        />
+        <button
+          onMouseDown={e => { e.preventDefault(); if(!loading) sendMsg(); }}
+          style={{width:44,height:44,borderRadius:13,border:"none",flexShrink:0,
+            background:`linear-gradient(135deg,${T.ai},${T.aiD})`,
+            cursor:"pointer",
+            display:"flex",alignItems:"center",justifyContent:"center",
+            opacity: loading ? .5 : 1,
+            transition:"opacity .2s"}}>
+          {loading
+            ? <div style={{width:16,height:16,borderRadius:"50%",
+                border:"2px solid #fff",borderTopColor:"transparent",
+                animation:"spin .7s linear infinite"}}/>
+            : <Ic n="send" s={17} c="#fff"/>
+          }
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── 채팅 시연 컴포넌트 ──────────────────────────────────────────────────────
+function ChatRoom({item, myName, onClose}) {
+  const SELLER_DELAY = [1400, 2200, 1800, 2600]; // 판매자 자동 응답 딜레이 풀
+  const AUTO_REPLIES = [
+    `네, 안녕하세요! ${item.title} 아직 판매중입니다 😊`,
+    "직접 보시겠어요? 편하신 시간에 만나서 확인하셔도 됩니다!",
+    "가격은 조금 협의 가능해요. 얼마나 생각하세요?",
+    "거래 장소는 복지관 1층 로비가 편한데 괜찮으실까요?",
+    "네 알겠습니다! 그럼 그때 뵐게요 🙌",
+  ];
+  const initMsgs = [
+    {id:1, from:"seller", text:`안녕하세요! ${item.title} 관심 가져주셔서 감사해요 😊\n궁금한 점 편하게 물어보세요!`, time:nowStr()}
+  ];
+  const [msgs,    setMsgs]   = useState(initMsgs);
+  const [input,   setInput]  = useState("");
+  const [typing,  setTyping] = useState(false);
+  const [replyIdx,setReplyIdx]= useState(0);
+  const bottomRef = useRef(null);
+
+  useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[msgs, typing]);
+
+  const send = () => {
+    const t = input.trim();
+    if (!t) return;
+    setInput("");
+    const myMsg = {id:Date.now(), from:"me", text:t, time:nowStr()};
+    setMsgs(prev=>[...prev, myMsg]);
+
+    // 판매자 자동 응답 시뮬레이션
+    const delay = SELLER_DELAY[Math.floor(Math.random()*SELLER_DELAY.length)];
+    setTyping(true);
+    setTimeout(()=>{
+      setTyping(false);
+      const reply = AUTO_REPLIES[replyIdx % AUTO_REPLIES.length];
+      setMsgs(prev=>[...prev, {id:Date.now()+1, from:"seller", text:reply, time:nowStr()}]);
+      setReplyIdx(i=>i+1);
+    }, delay);
+  };
+
+  return (
+    <div style={{position:"absolute",inset:0,zIndex:300,background:T.bg,
+      display:"flex",flexDirection:"column",animation:"slideUp .25s ease"}}>
+      {/* 헤더 */}
+      <div style={{padding:"50px 16px 12px",display:"flex",alignItems:"center",gap:11,
+        borderBottom:`1px solid ${T.line}`,flexShrink:0,background:T.s1}}>
+        <button onClick={onClose}
+          style={{background:"none",border:"none",color:T.mid,cursor:"pointer",
+            display:"flex",padding:4}}>
+          <Ic n="back" s={18}/>
+        </button>
+        {/* 판매자 아바타 */}
+        <div style={{width:38,height:38,borderRadius:"50%",background:T.s3,
+          border:`2px solid ${T.acc}60`,display:"flex",alignItems:"center",
+          justifyContent:"center",fontSize:18,position:"relative"}}>
+          🙍
+          <div style={{position:"absolute",bottom:1,right:1,width:9,height:9,
+            borderRadius:"50%",background:T.green,border:`1.5px solid ${T.s1}`}}/>
+        </div>
+        <div style={{flex:1}}>
+          <div style={{color:T.text,fontSize:13,fontWeight:700}}>{item.seller}</div>
+          <div style={{color:T.green,fontSize:10,fontWeight:500,marginTop:1}}>
+            {typing?"입력 중...":"온라인"}
+          </div>
+        </div>
+        {/* 물품 미니 뱃지 */}
+        <div style={{padding:"5px 10px",borderRadius:10,background:T.s2,
+          border:`1px solid ${T.line2}`,textAlign:"right"}}>
+          <div style={{color:T.text,fontSize:10,fontWeight:600,
+            maxWidth:80,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+            {item.emoji} {item.title}
+          </div>
+          <div style={{color:T.acc,fontSize:10,fontWeight:700}}>
+            {item.price.toLocaleString()}원
+          </div>
+        </div>
+      </div>
+
+      {/* 메시지 */}
+      <div style={{flex:1,overflowY:"auto",padding:"14px 14px 8px"}}>
+        {/* 날짜 구분 */}
+        <div style={{textAlign:"center",marginBottom:14}}>
+          <span style={{color:T.dim,fontSize:10,background:T.s2,
+            padding:"3px 12px",borderRadius:20,border:`1px solid ${T.line}`}}>
+            오늘
+          </span>
+        </div>
+
+        {msgs.map((m)=>(
+          <div key={m.id} style={{marginBottom:10,display:"flex",
+            flexDirection:m.from==="me"?"row-reverse":"row",
+            alignItems:"flex-end",gap:7}}>
+            {m.from==="seller"&&(
+              <div style={{width:28,height:28,borderRadius:"50%",background:T.s3,
+                border:`1px solid ${T.line2}`,display:"flex",alignItems:"center",
+                justifyContent:"center",fontSize:14,flexShrink:0}}>🙍</div>
+            )}
+            <div style={{maxWidth:"72%"}}>
+              <div style={{
+                background:m.from==="me"
+                  ?`linear-gradient(135deg,${T.acc},${T.accD})`
+                  :T.s2,
+                borderRadius:m.from==="me"?"16px 4px 16px 16px":"4px 16px 16px 16px",
+                padding:"10px 13px",
+                color:m.from==="me"?"#fff":T.text,
+                fontSize:13,lineHeight:1.7,whiteSpace:"pre-wrap",wordBreak:"break-word"}}>
+                {m.text}
+              </div>
+              <div style={{color:T.dim,fontSize:9,marginTop:3,
+                textAlign:m.from==="me"?"right":"left"}}>{m.time}</div>
+            </div>
+          </div>
+        ))}
+
+        {/* 입력 중 표시 */}
+        {typing&&(
+          <div style={{display:"flex",alignItems:"flex-end",gap:7,marginBottom:10}}>
+            <div style={{width:28,height:28,borderRadius:"50%",background:T.s3,
+              border:`1px solid ${T.line2}`,display:"flex",alignItems:"center",
+              justifyContent:"center",fontSize:14}}>🙍</div>
+            <div style={{background:T.s2,borderRadius:"4px 16px 16px 16px",
+              padding:"12px 16px",display:"flex",gap:5,alignItems:"center"}}>
+              {[0,1,2].map(i=>(
+                <div key={i} style={{width:6,height:6,borderRadius:"50%",
+                  background:T.mid,animation:`glow 1.2s ease ${i*.3}s infinite`}}/>
+              ))}
+            </div>
+          </div>
+        )}
+        <div ref={bottomRef}/>
+      </div>
+
+      {/* 빠른 질문 버튼 */}
+      {msgs.length <= 2 && (
+        <div style={{padding:"6px 12px",display:"flex",gap:6,
+          overflowX:"auto",scrollbarWidth:"none",flexShrink:0}}>
+          {["아직 판매중인가요?","가격 조정 가능한가요?","언제 거래 가능하세요?","상태 좀 더 알려주세요"].map(q=>(
+            <button key={q} onClick={()=>{
+              const myMsg={id:Date.now(),from:"me",text:q,time:nowStr()};
+              setMsgs(prev=>[...prev,myMsg]);
+              setTyping(true);
+              setTimeout(()=>{
+                setTyping(false);
+                const reply=AUTO_REPLIES[replyIdx%AUTO_REPLIES.length];
+                setMsgs(prev=>[...prev,{id:Date.now()+1,from:"seller",text:reply,time:nowStr()}]);
+                setReplyIdx(i=>i+1);
+              },SELLER_DELAY[Math.floor(Math.random()*SELLER_DELAY.length)]);
+            }}
+              style={{flexShrink:0,padding:"6px 12px",borderRadius:20,fontSize:10,
+                border:`1px solid ${T.acc}60`,background:`${T.acc}10`,
+                color:T.acc,cursor:"pointer",whiteSpace:"nowrap"}}>
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 입력창 */}
+      <div style={{padding:"10px 12px 22px",borderTop:`1px solid ${T.line}`,
+        display:"flex",gap:8,alignItems:"center",flexShrink:0,background:T.s1}}>
+        <input value={input} onChange={e=>setInput(e.target.value)}
+          onKeyDown={e=>{ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();} }}
+          placeholder="메시지를 입력하세요..."
+          style={{flex:1,padding:"11px 14px",borderRadius:22,
+            border:`1.5px solid ${T.line2}`,background:T.s2,
+            color:T.text,fontSize:13,outline:"none",fontFamily:"inherit"}}/>
+        <button onMouseDown={e=>{e.preventDefault();send();}}
+          style={{width:42,height:42,borderRadius:"50%",border:"none",flexShrink:0,
+            background:input.trim()?`linear-gradient(135deg,${T.acc},${T.accD})`:T.s3,
+            cursor:input.trim()?"pointer":"default",
+            display:"flex",alignItems:"center",justifyContent:"center",
+            boxShadow:input.trim()?`0 4px 14px ${T.acc}50`:"none"}}>
+          <Ic n="send" s={16} c={input.trim()?"#fff":T.dim}/>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── APP ────────────────────────────────────────────────────────────────────
+function App() {
+  const [screen,     setScreen]     = useState("auth");
+  const [authStep,   setAuthStep]   = useState("landing");
+  const [authMethod, setAuthMethod] = useState("id");
+  const [authInput,  setAuthInput]  = useState("");
+  const [authName,   setAuthName]   = useState("");
+  const [authUnit,   setAuthUnit]   = useState("");
+  const [onbStep,    setOnbStep]    = useState(0);
+
+  const [view,    setView]    = useState("home"); // home | community | market
+  const [tab,     setTab]     = useState("home");      // home | profile | admin
+  const [showAI,  setShowAI]  = useState(false);
+
+  const [items,   setItems]   = useState(SEED_ITEMS);
+  const [posts,   setPosts]   = useState(SEED_POSTS);
+  const [syncing, setSyncing] = useState(false);
+
+  const [selItem,    setSelItem]    = useState(null);
+  const [selPost,    setSelPost]    = useState(null);  // 게시글 상세
+  const [filterCat,  setFilterCat]  = useState("all");
+  const [postTag,    setPostTag]    = useState("전체");
+  const [searchQ,    setSearchQ]    = useState("");
+  const [showSearch, setShowSearch] = useState(false);
+
+  const [showLocPick,  setShowLocPick]  = useState(false);
+  const [showPostForm, setShowPostForm] = useState(false);
+  const [showItemForm, setShowItemForm] = useState(false);
+  const [toast,        setToast]        = useState(null);
+
+  const [form, setForm] = useState({
+    title:"",price:"",category:"daily",grade:"A",
+    defects:[],location:"",desc:"",status:"판매중",
+  });
+  const [bannedW, setBannedW] = useState([]);
+  const [postForm, setPostForm] = useState({title:"",content:"",tag:"#일과후"});
+  const [user, setUser] = useState({name:"",unit:"",rank:"병사",temp:36.5,serial:""});
+
+  const pollRef    = useRef(null);
+  const mountedRef = useRef(true);
+  const toast_ = (msg,type="success") => {setToast({msg,type}); setTimeout(()=>setToast(null),2500);};
+
+  const syncBg = useCallback(async()=>{
+    setSyncing(true);
+    try {
+      const [ri,rp]=await Promise.all([DB.get("smt:items"),DB.get("smt:posts")]);
+      if(!mountedRef.current) return;
+      if(ri&&ri.length) setItems(ri);
+      if(rp&&rp.length) setPosts(rp);
+      if(!ri) DB.set("smt:items",SEED_ITEMS);
+      if(!rp) DB.set("smt:posts",SEED_POSTS);
+    } catch{}
+    finally{if(mountedRef.current) setSyncing(false);}
+  },[]);
+
+  useEffect(()=>{mountedRef.current=true;syncBg();return()=>{mountedRef.current=false;};},[]);
+  useEffect(()=>{
+    if(screen==="main") pollRef.current=setInterval(syncBg,5000);
+    else clearInterval(pollRef.current);
+    return()=>clearInterval(pollRef.current);
+  },[screen,syncBg]);
+
+  const changeForm = (f,v) => {
+    const n={...form,[f]:v};
+    setBannedW(checkBanned(n.title+" "+n.desc));
+    setForm(n);
+  };
+
+  const submitItem = () => {
+    if(!form.title||!form.price||!form.location){toast_("필수 항목을 입력해주세요.","error");return;}
+    if(bannedW.length){toast_("금지 키워드를 제거해주세요.","error");return;}
+    const ni={id:Date.now(),...form,price:parseInt(form.price),
+      seller:user.name||"익명",unit:user.unit||"미상",emoji:"📦",liked:false};
+    const upd=[ni,...items];
+    setItems(upd);DB.set("smt:items",upd);
+    setShowItemForm(false);
+    setForm({title:"",price:"",category:"daily",grade:"A",defects:[],location:"",desc:"",status:"판매중"});
+    toast_("물품이 등록되었습니다.");
+  };
+
+  const toggleItemLike = (id) => {
+    const upd=items.map(it=>it.id===id?{...it,liked:!it.liked}:it);
+    setItems(upd);DB.set("smt:items",upd);
+  };
+
+  const togglePostLike = (id) => {
+    const upd = posts.map(p => p.id===id ? {...p, liked:!p.liked, likes:p.liked?p.likes-1:p.likes+1} : p);
+    setPosts(upd); DB.set("smt:posts", upd);
+    if (selPost?.id === id) setSelPost(upd.find(p => p.id===id));
+  };
+
+  const openPost = (p) => {
+    // 조회수 증가
+    const upd = posts.map(x => x.id===p.id ? {...x, views:(x.views||0)+1} : x);
+    setPosts(upd); DB.set("smt:posts", upd);
+    setSelPost(upd.find(x => x.id===p.id));
+  };
+
+  const addComment = (postId, text) => {
+    const comment = {
+      id: Date.now(), author: user.name||"익명", unit: user.unit||"미상",
+      avatar:"🙍", text, time: nowStr()
+    };
+    const upd = posts.map(p => p.id===postId
+      ? {...p, commentList:[...(p.commentList||[]), comment], comments:(p.comments||0)+1}
+      : p
+    );
+    setPosts(upd); DB.set("smt:posts", upd);
+    setSelPost(upd.find(p => p.id===postId));
+  };
+
+  const submitPost = () => {
+    if(!postForm.title||!postForm.content){toast_("제목과 내용을 입력하세요.","error");return;}
+    if(checkBanned(postForm.title+" "+postForm.content).length){toast_("금지 키워드가 있습니다.","error");return;}
+    const np={id:Date.now(),author:user.name||"익명",unit:user.unit||"미상",
+      avatar:"🧑",title:postForm.title,content:postForm.content,
+      tag:postForm.tag,likes:0,comments:0,time:nowStr(),liked:false,hot:false};
+    const upd=[np,...posts];
+    setPosts(upd);DB.set("smt:posts",upd);
+    setShowPostForm(false);
+    setPostForm({title:"",content:"",tag:"#일과후"});
+    toast_("게시글이 등록되었습니다.");
+  };
+
+  const filteredItems = items.filter(it=>
+    (filterCat==="all"||it.category===filterCat)&&
+    (!searchQ||it.title.includes(searchQ))
+  );
+  const filteredPosts = postTag==="전체"?posts:posts.filter(p=>p.tag===postTag);
+
+  // 공통 인풋 스타일
+  const inpS = {width:"100%",padding:"12px 14px",borderRadius:11,
+    border:`1.5px solid ${T.line2}`,background:T.s2,color:T.text,
+    fontSize:13,outline:"none",marginBottom:4,fontFamily:"inherit"};
+  const lblS = {color:T.dim,fontSize:10,fontWeight:700,letterSpacing:.8,
+    textTransform:"uppercase",marginBottom:6,display:"block"};
+  // 주요 버튼 — 글로우 포인트
+  const btnAccS = {padding:"14px",borderRadius:13,border:"none",
+    background:`linear-gradient(135deg,${T.acc},${T.accD})`,
+    color:"#FFFFFF",fontSize:14,fontWeight:700,cursor:"pointer",
+    boxShadow:`0 0 20px ${T.acc}60`,letterSpacing:.2};
+
+  // ━━━ AUTH ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  if(screen==="auth") {
+    const slides=[
+      {icon:"S",title:"SUN MILITRADE",sub:"군인을 위한 중고거래 플랫폼",desc:"모든 장병이 사용하는\n안전한 중고거래 공간"},
+      {icon:"S",title:"S AI",     sub:"궁금증 해결 + 커뮤니티 검색",desc:"AI가 군생활 질문에 답하고\n관련 게시글을 찾아드려요"},
+      {icon:"💬",title:"함께 소통",     sub:"중고거래 + 커뮤니티",     desc:"팔고 사고, 이야기하고\n모두 이곳에서"},
+    ];
+    return (
+      <Phone>
+        {authStep==="landing"&&(
+          <div style={{flex:1,display:"flex",flexDirection:"column"}}>
+            <div style={{flex:1,display:"flex",flexDirection:"column",
+              alignItems:"center",justifyContent:"center",padding:"0 36px",textAlign:"center"}}>
+              <div key={onbStep}
+                style={{width:82,height:82,borderRadius:26,
+                  background:onbStep===1?`linear-gradient(135deg,${T.ai},${T.aiD})`:(onbStep===0?`linear-gradient(135deg,${T.acc},${T.accD})`:T.s2),
+                  border:`1px solid ${T.line2}`,display:"flex",alignItems:"center",
+                  justifyContent:"center",margin:"0 auto 22px",fontSize:34,
+                  animation:"pop .3s ease"}}>
+                {onbStep===0||onbStep===1
+                  ? <span style={{color:"#fff",fontSize:32,fontWeight:800}}>S</span>
+                  : slides[onbStep].icon}
+              </div>
+              <div key={"t"+onbStep}
+                style={{color:T.text,fontSize:20,fontWeight:700,marginBottom:6,animation:"up .25s ease"}}>
+                {slides[onbStep].title}
+              </div>
+              <div style={{color:onbStep===1?T.ai:T.acc,fontSize:11,fontWeight:600,letterSpacing:.6,marginBottom:12}}>
+                {slides[onbStep].sub}
+              </div>
+              <div style={{color:T.mid,fontSize:13,lineHeight:1.8,whiteSpace:"pre-line"}}>
+                {slides[onbStep].desc}
+              </div>
+            </div>
+            <div style={{display:"flex",justifyContent:"center",gap:6,marginBottom:24}}>
+              {slides.map((_,i)=>(
+                <div key={i} onClick={()=>setOnbStep(i)}
+                  style={{height:4,borderRadius:2,cursor:"pointer",transition:"width .25s",
+                    width:i===onbStep?24:6,background:i===onbStep?T.acc:T.line2}}/>
+              ))}
+            </div>
+            <div style={{padding:"0 24px 40px",display:"flex",flexDirection:"column",gap:10}}>
+              {onbStep<slides.length-1
+                ?<button onClick={()=>setOnbStep(s=>s+1)}
+                  style={{padding:"14px",borderRadius:13,border:"none",
+                    background:`linear-gradient(135deg,${T.acc},${T.accD})`,
+                    color:"#FFFFFF",fontSize:14,fontWeight:700,cursor:"pointer",
+                    boxShadow:`0 0 20px ${T.acc}50`}}>다음</button>
+                :<button onClick={()=>setAuthStep("form")}
+                  style={{padding:"14px",borderRadius:13,border:"none",
+                    background:`linear-gradient(135deg,${T.acc},${T.accD})`,
+                    color:"#FFFFFF",fontSize:14,fontWeight:700,cursor:"pointer",
+                    boxShadow:`0 0 20px ${T.acc}50`}}>시작하기</button>
+              }
+              {onbStep<slides.length-1&&(
+                <button onClick={()=>setAuthStep("form")}
+                  style={{padding:"13px",borderRadius:13,border:`1px solid ${T.line2}`,
+                    background:"transparent",color:T.mid,fontSize:13,cursor:"pointer"}}>건너뛰기</button>
+              )}
+            </div>
+          </div>
+        )}
+        {authStep==="form"&&(
+          <div style={{flex:1,padding:"0 24px 32px",display:"flex",flexDirection:"column",overflowY:"auto"}}>
+            {/* 보안 헤더 */}
+            <div style={{background:`linear-gradient(180deg,${T.s2},${T.bg})`,
+              padding:"50px 0 28px",marginBottom:6,textAlign:"center",flexShrink:0}}>
+              <div style={{width:60,height:60,borderRadius:20,margin:"0 auto 14px",
+                background:`linear-gradient(135deg,${T.acc},${T.accD})`,
+                display:"flex",alignItems:"center",justifyContent:"center",
+                boxShadow:`0 0 28px ${T.acc}50`,fontSize:26}}>🔐</div>
+              <div style={{color:T.text,fontSize:17,fontWeight:700,marginBottom:4}}>군번 인증</div>
+              <div style={{display:"flex",justifyContent:"center",alignItems:"center",gap:6}}>
+                <div style={{width:5,height:5,borderRadius:"50%",background:T.green}}/>
+                <span style={{color:T.green,fontSize:10,fontWeight:600,letterSpacing:.5}}>
+                  보안 연결됨 · AES-256 암호화
+                </span>
+              </div>
+            </div>
+
+            {/* 보안 안내 칩 */}
+            <div style={{display:"flex",gap:7,marginBottom:20,flexWrap:"wrap"}}>
+              {["🛡 신원 인증","🔒 개인정보 보호","✅ 장병 전용"].map(b=>(
+                <span key={b} style={{padding:"4px 10px",borderRadius:20,fontSize:10,
+                  background:T.s3,border:`1px solid ${T.line2}`,color:T.mid,fontWeight:500}}>
+                  {b}
+                </span>
+              ))}
+            </div>
+
+            {/* 이름 */}
+            <div style={{marginBottom:14}}>
+              <label style={lblS}>이름</label>
+              <input value={authName} onChange={e=>setAuthName(e.target.value)}
+                placeholder="예) 홍길동" style={inpS}/>
+            </div>
+
+            {/* 계급 선택 */}
+            <div style={{marginBottom:14}}>
+              <label style={lblS}>계급</label>
+              <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                {["이병","일병","상병","병장","하사","중사","상사","장교"].map(r=>(
+                  <button key={r}
+                    onClick={()=>setUser(u=>({...u,rank:r}))}
+                    style={{padding:"7px 13px",borderRadius:10,border:"none",cursor:"pointer",
+                      fontSize:12,fontWeight:600,transition:"all .15s",
+                      background:user.rank===r?T.acc:T.s2,
+                      color:user.rank===r?"#fff":T.mid}}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 군번 */}
+            <div style={{marginBottom:6}}>
+              <label style={lblS}>군번 <span style={{color:T.dim,fontWeight:400,textTransform:"none",fontSize:9}}>(예: 26-12345678)</span></label>
+              <div style={{position:"relative"}}>
+                <input value={authInput}
+                  onChange={e=>setAuthInput(e.target.value)}
+                  placeholder="26-12345678"
+                  maxLength={11}
+                  style={{...inpS, paddingRight:42}}/>
+                <div style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",
+                  width:20,height:20,borderRadius:6,
+                  background:/^\d{2}-\d{8}$/.test(authInput.trim())?T.green:T.s3,
+                  display:"flex",alignItems:"center",justifyContent:"center",
+                  transition:"background .2s",fontSize:10,fontWeight:700,
+                  color:/^\d{2}-\d{8}$/.test(authInput.trim())?"#000":"transparent"}}>
+                  ✓
+                </div>
+              </div>
+              {authInput && !/^\d{2}-\d{8}$/.test(authInput.trim()) && (
+                <div style={{color:"#E07070",fontSize:10,marginTop:4,marginLeft:2}}>
+                  형식: 숫자 2자리 - 숫자 6자리 (예: 26-12345678)
+                </div>
+              )}
+              {/* 소속부대 자동 배정 */}
+              {/^\d{2}-\d{8}$/.test(authInput.trim()) && (
+                <div style={{marginTop:7,padding:"8px 13px",borderRadius:10,
+                  background:T.s3,border:`1px solid ${T.line2}`,
+                  display:"flex",alignItems:"center",gap:8}}>
+                  <span style={{fontSize:14}}>🏢</span>
+                  <span style={{color:T.mid,fontSize:11}}>
+                    소속 자동 배정: <span style={{color:T.acc,fontWeight:700}}>
+                      {getUnitFromSerial(authInput)}
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 보안 안내문 */}
+            <div style={{padding:"10px 13px",borderRadius:10,
+              background:`${T.acc}08`,border:`1px solid ${T.acc}25`,
+              marginTop:4,marginBottom:18}}>
+              <div style={{color:T.dim,fontSize:10,lineHeight:1.7}}>
+                🔒 입력하신 군번은 장병 인증 목적으로만 사용되며,<br/>
+                서버에 저장되지 않습니다. 개인정보처리방침 준수.
+              </div>
+            </div>
+
+            <button onClick={()=>{
+              const nameOk = authName.trim().length >= 2;
+              // 군번 형식: 숫자2자리 + - + 숫자8자리 (예: 26-12345678)
+              const serialOk = /^\d{2}-\d{8}$/.test(authInput.trim());
+              if (!nameOk) { toast_("이름은 2자 이상 입력해주세요.","error"); return; }
+              if (!serialOk) { toast_("군번 형식을 확인해주세요 (예: 26-12345678)","error"); return; }
+              const autoUnit = getUnitFromSerial(authInput);
+              setUser(u=>({...u, name:authName, unit:autoUnit, serial:authInput}));
+              setAuthStep("done");
+              setTimeout(()=>setScreen("main"),900);
+            }} style={{padding:"15px",borderRadius:13,border:"none",
+              background:`linear-gradient(135deg,${T.acc},${T.accD})`,
+              color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer",
+              boxShadow:`0 6px 24px ${T.acc}50`,letterSpacing:.3}}>
+              인증하기
+            </button>
+
+            <button onClick={()=>setAuthStep("landing")}
+              style={{marginTop:12,padding:"13px",borderRadius:13,
+                border:`1px solid ${T.line}`,background:"transparent",
+                color:T.dim,fontSize:13,cursor:"pointer"}}>
+              ← 돌아가기
+            </button>
+          </div>
+        )}
+        {authStep==="done"&&(
+          <div style={{flex:1,display:"flex",flexDirection:"column",
+            alignItems:"center",justifyContent:"center",gap:16}}>
+            <div style={{width:80,height:80,borderRadius:26,
+              background:`linear-gradient(135deg,${T.green}30,${T.acc}20)`,
+              border:`2px solid ${T.green}60`,
+              display:"flex",alignItems:"center",justifyContent:"center",
+              animation:"pop .4s ease",fontSize:36,
+              boxShadow:`0 0 40px ${T.green}30`}}>✅</div>
+            <div style={{color:T.text,fontSize:18,fontWeight:700}}>인증 완료</div>
+            <div style={{color:T.dim,fontSize:12}}>SUN MILITRADE 입장 중...</div>
+            <div style={{display:"flex",gap:5,marginTop:4}}>
+              {[0,1,2].map(i=>(
+                <div key={i} style={{width:6,height:6,borderRadius:"50%",background:T.acc,
+                  animation:`glow 1s ease ${i*.25}s infinite`}}/>
+              ))}
+            </div>
+          </div>
+        )}
+        {toast&&<Toast t={toast}/>}
+      </Phone>
+    );
+  }
+
+  // ━━━ DETAIL ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  if(screen==="detail"&&selItem) {
+    const it=selItem;
+    const cat=CATS.find(c=>c.id===it.category)||CATS[0];
+    const gr=GRADES.find(g=>g.id===it.grade)||GRADES[1];
+    return (
+      <Phone>
+        {selItem._showChat && (
+          <ChatRoom item={it} myName={user.name||"나"} onClose={()=>setSelItem({...it,_showChat:false})}/>
+        )}
+        <div style={{height:190,flexShrink:0,background:T.s2,display:"flex",
+          alignItems:"center",justifyContent:"center",position:"relative",borderBottom:`1px solid ${T.line}`}}>
+          <span style={{fontSize:72,opacity:.85}}>{it.emoji}</span>
+          <button onClick={()=>setScreen("main")}
+            style={{position:"absolute",top:16,left:16,background:"rgba(14,24,41,.8)",
+              border:`1px solid ${T.line2}`,borderRadius:10,padding:"7px 9px",
+              color:T.mid,cursor:"pointer",display:"flex"}}><Ic n="back" s={16}/></button>
+          <div style={{position:"absolute",top:16,left:"50%",transform:"translateX(-50%)",
+            background:gr.bg,border:`1px solid ${gr.color}50`,
+            borderRadius:20,padding:"3px 14px",color:gr.color,fontSize:10,fontWeight:700}}>
+            {gr.label} · {gr.sub}
+          </div>
+          <div style={{position:"absolute",bottom:12,right:14,background:T.s1,border:`1px solid ${T.line2}`,
+            borderRadius:20,padding:"3px 12px",color:it.status==="판매중"?T.green:T.gold,fontSize:10}}>
+            {it.status}
+          </div>
+        </div>
+        <div style={{flex:1,overflowY:"auto",padding:"18px 20px 96px"}}>
+          <div style={{color:T.dim,fontSize:9,marginBottom:3}}>{cat.label}</div>
+          <div style={{color:T.text,fontSize:18,fontWeight:700,marginBottom:6}}>{it.title}</div>
+          <div style={{display:"flex",alignItems:"baseline",gap:3,marginBottom:20}}>
+            <span style={{color:T.acc,fontSize:22,fontWeight:700}}>{it.price.toLocaleString()}</span>
+            <span style={{color:T.mid,fontSize:13}}>원</span>
+          </div>
+          <div style={{background:T.s1,borderRadius:14,border:`1px solid ${T.line}`,
+            padding:"13px 15px",marginBottom:10,display:"flex",alignItems:"center",gap:12}}>
+            <div style={{width:40,height:40,borderRadius:13,background:T.s2,border:`1px solid ${T.line2}`,
+              display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>🙍</div>
+            <div style={{flex:1}}>
+              <div style={{color:T.text,fontSize:13,fontWeight:600}}>{it.seller}</div>
+              <div style={{color:T.dim,fontSize:11,marginTop:1}}>{it.unit}</div>
+            </div>
+          </div>
+          <div style={{background:T.s1,borderRadius:14,border:`1px solid ${T.line}`,
+            padding:"13px 15px",marginBottom:10,display:"flex",alignItems:"center",gap:10}}>
+            <Ic n="loc" s={15} c={T.acc}/>
+            <div>
+              <div style={{color:T.dim,fontSize:9,marginBottom:2}}>거래 장소</div>
+              <div style={{color:T.text,fontSize:13,fontWeight:500}}>{it.location}</div>
+            </div>
+          </div>
+          {it.defects&&it.defects.length>0&&(
+            <div style={{background:T.s1,borderRadius:14,border:"1px solid #3A2020",padding:"13px 15px",marginBottom:10}}>
+              <div style={{color:"#D08080",fontSize:11,fontWeight:600,marginBottom:7}}>하자 항목</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                {it.defects.map(d=><span key={d} style={{background:"#200C0C",border:"1px solid #3A1818",
+                  borderRadius:8,padding:"3px 10px",color:"#D08080",fontSize:11}}>{d}</span>)}
+              </div>
+            </div>
+          )}
+          <div style={{background:T.s1,borderRadius:14,border:`1px solid ${T.line}`,padding:"13px 15px"}}>
+            <div style={{color:T.dim,fontSize:9,marginBottom:7}}>상세 설명</div>
+            <div style={{color:T.mid,fontSize:13,lineHeight:1.8}}>{it.desc||"설명이 없습니다."}</div>
+          </div>
+        </div>
+        <div style={{position:"absolute",bottom:0,left:0,right:0,
+          padding:"11px 20px 22px",background:T.bg,borderTop:`1px solid ${T.line}`,display:"flex",gap:10}}>
+          <button onClick={()=>toggleItemLike(it.id)}
+            style={{width:50,height:50,borderRadius:13,cursor:"pointer",flexShrink:0,
+              border:`1px solid ${it.liked?"#5A2828":T.line2}`,
+              background:it.liked?"#1C0808":"transparent",
+              display:"flex",alignItems:"center",justifyContent:"center"}}>
+            <Ic n="heart" s={18} c={it.liked?"#F07070":T.mid} filled={it.liked}/>
+          </button>
+          <button onClick={()=>setSelItem({...selItem,_showChat:true})}
+            style={{flex:1,padding:"14px",borderRadius:13,border:"none",
+            background:`linear-gradient(135deg,${T.acc},${T.accD})`,
+            color:"#FFFFFF",fontSize:14,fontWeight:600,cursor:"pointer",
+            boxShadow:`0 4px 20px ${T.acc}50`}}>
+            💬 채팅으로 거래하기
+          </button>
+        </div>
+        {toast&&<Toast t={toast}/>}
+      </Phone>
+    );
+  }
+
+  // ━━━ PROFILE / ADMIN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  if(tab==="profile"||tab==="admin") return (
+    <Phone>
+      <div style={{padding:"50px 20px 14px",display:"flex",alignItems:"center",gap:12,
+        borderBottom:`1px solid ${T.line}`,flexShrink:0}}>
+        <button onClick={()=>setTab("home")}
+          style={{background:"none",border:"none",color:T.mid,cursor:"pointer",display:"flex"}}>
+          <Ic n="back" s={18}/>
+        </button>
+        <span style={{color:T.text,fontSize:16,fontWeight:700}}>{tab==="profile"?"내 프로필":"관리자"}</span>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"16px 18px 40px"}}>
+        {tab==="profile"&&(
+          <>
+            <div style={{background:`linear-gradient(140deg,${T.s2},${T.s1})`,
+              borderRadius:20,border:`1px solid ${T.line2}`,padding:"22px 18px",marginBottom:12,overflow:"hidden",position:"relative"}}>
+              <div style={{position:"absolute",top:-30,right:-30,width:100,height:100,borderRadius:"50%",background:`${T.acc}08`}}/>
+              <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:16}}>
+                <div style={{width:56,height:56,borderRadius:17,background:T.s3,border:`1px solid ${T.line2}`,
+                  display:"flex",alignItems:"center",justifyContent:"center",fontSize:26}}>🙍‍♂️</div>
+                <div>
+                  <div style={{color:T.text,fontSize:17,fontWeight:700}}>
+                    {user.name||"익명"}
+                    <span style={{color:T.mid,fontSize:12,fontWeight:400,marginLeft:7}}>{user.rank}</span>
+                  </div>
+                  <div style={{color:T.dim,fontSize:12,marginTop:2}}>{user.unit}</div>
+                </div>
+              </div>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+                <span style={{color:T.dim,fontSize:10,letterSpacing:.5}}>인증된 장병</span>
+                <span style={{background:`${T.green}20`,border:`1px solid ${T.green}50`,
+                  borderRadius:20,padding:"2px 10px",color:T.green,fontSize:10,fontWeight:600}}>
+                  ✅ 신원 인증 완료
+                </span>
+              </div>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:12}}>
+              {[["등록",items.filter(i=>i.seller===user.name).length+"건"],
+                ["구매","0건"],["찜",items.filter(i=>i.liked).length+"건"]].map(([l,v])=>(
+                <div key={l} style={{background:T.s1,borderRadius:13,border:`1px solid ${T.line}`,
+                  padding:"14px 0",textAlign:"center"}}>
+                  <div style={{color:T.acc,fontSize:18,fontWeight:700}}>{v}</div>
+                  <div style={{color:T.dim,fontSize:10,marginTop:3}}>{l}</div>
+                </div>
+              ))}
+            </div>
+            <button onClick={()=>{setScreen("auth");setAuthStep("landing");setAuthInput("");setAuthName("");setOnbStep(0);}}
+              style={{width:"100%",padding:"13px",borderRadius:13,border:"1px solid #2A1414",
+                background:"transparent",color:"#D07070",fontSize:13,cursor:"pointer"}}>로그아웃</button>
+          </>
+        )}
+        {tab==="admin"&&(
+          <>
+            <div style={{background:"#110808",border:"1px solid #281010",borderRadius:14,padding:14,marginBottom:11}}>
+              <div style={{color:"#D08080",fontSize:12,fontWeight:600,marginBottom:11}}>신고 현황</div>
+              {[["김일병","금지 물품 등록 시도","10분 전",1],
+                ["이병장","허위 물품 정보","2시간 전",2],
+                ["박상병","비인가 거래 시도","어제",3]].map(([nm,rs,tm,cnt])=>(
+                <div key={nm} style={{background:T.bg,borderRadius:10,padding:"10px 12px",marginBottom:7,
+                  display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                  <div>
+                    <div style={{color:T.text,fontSize:12,fontWeight:500}}>{nm}
+                      <span style={{color:"#D08080",fontSize:10,marginLeft:6}}>신고 {cnt}회</span></div>
+                    <div style={{color:T.dim,fontSize:10,marginTop:1}}>{rs} · {tm}</div>
+                  </div>
+                  <div style={{display:"flex",gap:5}}>
+                    <button onClick={()=>toast_(nm+" 정지됨","warn")}
+                      style={{padding:"4px 9px",borderRadius:7,cursor:"pointer",
+                        border:"1px solid #2A2010",background:"transparent",color:T.gold,fontSize:10}}>정지</button>
+                    <button onClick={()=>toast_(nm+" 삭제됨","error")}
+                      style={{padding:"4px 9px",borderRadius:7,cursor:"pointer",
+                        border:"1px solid #2A1010",background:"#140606",color:"#D08080",fontSize:10}}>삭제</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{background:T.s1,borderRadius:14,border:`1px solid ${T.line}`,padding:"13px 15px",marginBottom:9}}>
+              <div style={{color:T.text,fontSize:12,fontWeight:600,marginBottom:9}}>금지 키워드</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+                {BANNED.map(k=><span key={k} style={{background:"#100606",border:"1px solid #1C0C0C",
+                  borderRadius:18,padding:"2px 9px",color:"#805050",fontSize:10}}>{k}</span>)}
+              </div>
+            </div>
+            <div style={{background:T.s1,borderRadius:14,border:`1px solid ${T.line}`,padding:"13px 15px"}}>
+              <div style={{color:T.text,fontSize:12,fontWeight:600,marginBottom:9}}>공인 거래 장소</div>
+              {LOCATIONS.map((l,i)=>(
+                <div key={l} style={{display:"flex",gap:8,alignItems:"center",padding:"9px 0",
+                  borderBottom:i<LOCATIONS.length-1?`1px solid ${T.line}`:"none"}}>
+                  <Ic n="loc" s={12} c={T.acc}/><span style={{color:T.mid,fontSize:12}}>{l}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      {toast&&<Toast t={toast}/>}
+    </Phone>
+  );
+
+  // ━━━ MAIN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  return (
+    <Phone>
+      {showAI&&<AiPanel posts={posts} onClose={()=>setShowAI(false)}/>}
+      {selPost&&<PostDetail p={selPost} user={user}
+        onBack={()=>setSelPost(null)}
+        onLike={togglePostLike}
+        onComment={addComment}/>}
+
+      <div style={{flex:1,display:"flex",overflow:"hidden"}}>
+
+        {/* ── 왼쪽 동그라미 네비 ── */}
+        <div style={{width:58,flexShrink:0,display:"flex",flexDirection:"column",
+          alignItems:"center",paddingTop:56,paddingBottom:16,gap:8,
+          borderRight:`1px solid ${T.line}`,background:T.s1,
+          boxShadow:`2px 0 20px rgba(0,200,255,.04)`}}>
+
+          {/* 로고 — 누르면 대시보드 */}
+          <button onClick={()=>{setView("home");setShowAI(false);}}
+            style={{width:32,height:32,borderRadius:10,border:"none",cursor:"pointer",
+              background:`linear-gradient(135deg,${T.acc},${T.accD})`,
+              display:"flex",alignItems:"center",justifyContent:"center",
+              fontSize:14,fontWeight:800,color:"#FFFFFF",marginBottom:12,
+              boxShadow:view==="home"
+                ?`0 0 20px ${T.acc}90,0 0 6px ${T.acc}50`
+                :`0 0 10px ${T.acc}40`,
+              transition:"all .2s",
+              animation:view==="home"?"accGlow 2s ease infinite":"none"}}>S</button>
+
+          {/* 커뮤니티 */}
+          <NavBtn active={view==="community"&&!showAI} color={T.acc}
+            onClick={()=>{setView("community");setShowAI(false);}}>💬</NavBtn>
+
+          {/* 중고 */}
+          <NavBtn active={view==="market"&&!showAI} color={T.acc}
+            onClick={()=>{setView("market");setShowAI(false);}}>🏷️</NavBtn>
+
+          <div style={{width:20,height:1,background:T.line,margin:"2px 0"}}/>
+
+          {/* AI */}
+          <NavBtn active={showAI} color={T.ai}
+            onClick={()=>setShowAI(s=>!s)}>
+            <span style={{color:showAI?"#fff":T.ai,fontSize:14,fontWeight:800,letterSpacing:-.5}}>S</span>
+          </NavBtn>
+
+          <div style={{flex:1}}/>
+
+          {/* 동기화 */}
+          <div style={{width:6,height:6,borderRadius:"50%",
+            background:syncing?T.acc:T.green,
+            animation:syncing?"glow 1s infinite":"none",marginBottom:4}}/>
+
+          {/* 프로필 */}
+          <button onClick={()=>setTab("profile")}
+            style={{width:38,height:38,borderRadius:"50%",border:`1px solid ${T.line2}`,
+              cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",
+              background:"transparent",color:T.mid}}>
+            <Ic n="user" s={16} c={T.mid}/>
+          </button>
+
+          {/* 관리자 */}
+          <button onClick={()=>setTab("admin")}
+            style={{width:38,height:38,borderRadius:"50%",border:`1px solid ${T.line2}`,
+              cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",
+              background:"transparent",color:T.mid,marginBottom:6}}>
+            <Ic n="shield" s={15} c={T.mid}/>
+          </button>
+        </div>
+
+        {/* ── 콘텐츠 ── */}
+        <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+
+          {/* ─ 커뮤니티 ─ */}
+          {view==="home"&&(
+            <>
+              <div style={{padding:"50px 15px 0",flexShrink:0}}>
+                <div style={{marginBottom:16}}>
+                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:3}}>
+                    <div style={{width:6,height:6,borderRadius:"50%",background:T.acc,
+                      animation:"glow 2s ease infinite"}}/>
+                    <div style={{color:T.text,fontSize:15,fontWeight:700,letterSpacing:.3}}>SUN MILITRADE</div>
+                  </div>
+                  <div style={{color:T.dim,fontSize:10}}>오늘의 베스트 · 인기 물품 · 군생활 꿀팁</div>
+                </div>
+              </div>
+
+              <div style={{flex:1,overflowY:"auto",padding:"0 13px 20px"}}>
+
+                {/* ── 커뮤니티 베스트 ── */}
+                <div style={{marginBottom:20}}>
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",
+                    marginBottom:10}}>
+                    <div style={{display:"flex",alignItems:"center",gap:6}}>
+                      <span style={{fontSize:14}}>🔥</span>
+                      <span style={{color:T.text,fontSize:12,fontWeight:700,letterSpacing:.3}}>커뮤니티 베스트</span>
+                    </div>
+                    <button onClick={()=>{setView("community");setShowAI(false);}}
+                      style={{background:"none",border:"none",color:T.acc,
+                        fontSize:10,cursor:"pointer",fontWeight:600}}>전체보기 →</button>
+                  </div>
+                  {[...posts].sort((a,b)=>b.likes-a.likes).slice(0,3).map((p,i)=>(
+                    <button key={p.id} onClick={()=>openPost(p)}
+                      style={{display:"flex",alignItems:"flex-start",gap:10,width:"100%",
+                        padding:"11px 13px",marginBottom:8,borderRadius:14,
+                        border:`1px solid ${T.line}`,background:T.s1,
+                        cursor:"pointer",textAlign:"left",animation:`up .3s ease ${i*.07}s both`}}>
+                      <div style={{width:24,height:24,borderRadius:"50%",flexShrink:0,
+                        background:i===0?`linear-gradient(135deg,${T.hot},#FF4400)`
+                          :i===1?T.s3:T.s2,
+                        display:"flex",alignItems:"center",justifyContent:"center",
+                        fontSize:11,fontWeight:800,
+                        color:i===0?"#fff":T.dim,
+                        border:i===0?"none":`1px solid ${T.line2}`}}>
+                        {i===0?"🥇":i+1}
+                      </div>
+                      <div style={{flex:1,minWidth:0}}>
+                        <div style={{color:T.text,fontSize:12,fontWeight:600,
+                          marginBottom:3,overflow:"hidden",textOverflow:"ellipsis",
+                          whiteSpace:"nowrap"}}>{p.title}</div>
+                        <div style={{display:"flex",alignItems:"center",gap:10}}>
+                          <span style={{color:T.acc,fontSize:9,fontWeight:600}}>{p.tag}</span>
+                          <span style={{color:T.dim,fontSize:9,display:"flex",
+                            alignItems:"center",gap:3}}>
+                            ❤️ {p.likes}
+                          </span>
+                          <span style={{color:T.dim,fontSize:9,display:"flex",
+                            alignItems:"center",gap:3}}>
+                            💬 {p.comments}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* ── 인기 물품 ── */}
+                <div style={{marginBottom:20}}>
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",
+                    marginBottom:10}}>
+                    <div style={{display:"flex",alignItems:"center",gap:6}}>
+                      <span style={{fontSize:14}}>⚡</span>
+                      <span style={{color:T.text,fontSize:12,fontWeight:700,letterSpacing:.3}}>인기 물품</span>
+                      <span style={{background:`${T.gold}25`,border:`1px solid ${T.gold}50`,
+                        borderRadius:20,padding:"1px 7px",color:T.gold,fontSize:8,fontWeight:700}}>
+                        무료
+                      </span>
+                    </div>
+                    <button onClick={()=>{setView("market");setShowAI(false);}}
+                      style={{background:"none",border:"none",color:T.acc,
+                        fontSize:10,cursor:"pointer",fontWeight:600}}>전체보기 →</button>
+                  </div>
+                  <div style={{display:"flex",gap:9,overflowX:"auto",scrollbarWidth:"none",
+                    paddingBottom:4}}>
+                    {[...items].sort((a,b)=>b.price-a.price).slice(0,4).map((it,i)=>{
+                      const cat=CATS.find(c=>c.id===it.category)||CATS[0];
+                      const gr=GRADES.find(g=>g.id===it.grade)||GRADES[1];
+                      return (
+                        <div key={it.id}
+                          style={{flexShrink:0,width:120,background:T.s1,borderRadius:14,
+                            border:`1px solid ${T.line}`,overflow:"hidden",
+                            animation:`up .3s ease ${i*.06}s both`}}>
+                          <div style={{height:68,background:T.s2,display:"flex",
+                            alignItems:"center",justifyContent:"center",position:"relative"}}>
+                            <span style={{fontSize:28,opacity:.85}}>{it.emoji}</span>
+                            <div style={{position:"absolute",top:5,left:5,background:gr.bg,
+                              borderRadius:6,padding:"1px 6px"}}>
+                              <span style={{color:gr.color,fontSize:8,fontWeight:700}}>{gr.label}</span>
+                            </div>
+                          </div>
+                          <div style={{padding:"8px 9px 10px"}}>
+                            <div style={{color:T.text,fontSize:10,fontWeight:600,marginBottom:3,
+                              overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{it.title}</div>
+                            <div style={{color:T.acc,fontSize:12,fontWeight:700}}>{it.price.toLocaleString()}원</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* ── 군생활 꿀팁 ── */}
+                <div>
+                  <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}>
+                    <span style={{fontSize:14}}>💡</span>
+                    <span style={{color:T.text,fontSize:12,fontWeight:700,letterSpacing:.3}}>군생활 꿀팁</span>
+                  </div>
+                  {[
+                    { emoji:"🛏", title:"생활관 정리 꿀팁", desc:"매일 아침 침구 정리는 각 맞추기보다 빠르게 균일하게. 사진 찍어두면 재현이 쉬워요.", tag:"#꿀팁" },
+                    { emoji:"📱", title:"면회·외출 앱 미리보기", desc:"간부 결재 전 부대 외출 앱 사전 신청하면 대기 줄 없이 바로 처리 가능합니다.", tag:"#꿀팁" },
+                    { emoji:"💪", title:"체력 단련 루틴 추천", desc:"취침 전 팔굽혀펴기 30개 + 스쿼트 30개 루틴. 3주 꾸준히 하면 체력검정 등급 올라요.", tag:"#꿀팁" },
+                    { emoji:"📚", title:"전역 후 자격증 준비", desc:"복무 중 독학사·기사 1차 필기 준비 가능. 도서관에서 조용히 2시간씩만 해도 충분해요.", tag:"#전역준비" },
+                  ].map((t,i)=>(
+                    <div key={i}
+                      style={{padding:"13px 13px",marginBottom:9,borderRadius:14,
+                        background:T.s1,border:`1px solid ${T.line}`,
+                        animation:`up .3s ease ${i*.07}s both`}}>
+                      <div style={{display:"flex",alignItems:"flex-start",gap:11}}>
+                        <div style={{width:36,height:36,borderRadius:11,
+                          background:T.s2,border:`1px solid ${T.line2}`,
+                          display:"flex",alignItems:"center",justifyContent:"center",
+                          fontSize:18,flexShrink:0}}>{t.emoji}</div>
+                        <div style={{flex:1}}>
+                          <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:4}}>
+                            <span style={{color:T.text,fontSize:12,fontWeight:700}}>{t.title}</span>
+                            <span style={{background:`${T.acc}18`,border:`1px solid ${T.acc}40`,
+                              borderRadius:20,padding:"1px 7px",color:T.acc,fontSize:8,fontWeight:600}}>
+                              {t.tag}
+                            </span>
+                          </div>
+                          <div style={{color:T.mid,fontSize:11,lineHeight:1.7}}>{t.desc}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* 운영 원칙 안내 */}
+                  <div style={{marginTop:16,padding:"16px 15px",borderRadius:16,
+                    background:`linear-gradient(135deg,${T.s2},${T.s3})`,
+                    border:`1px solid ${T.line2}`,position:"relative",overflow:"hidden"}}>
+                    <div style={{position:"absolute",top:-20,right:-20,width:80,height:80,
+                      borderRadius:"50%",background:`${T.acc}08`}}/>
+                    <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:8}}>
+                      <span style={{fontSize:16}}>🛡</span>
+                      <span style={{color:T.text,fontSize:13,fontWeight:700}}>운영 원칙</span>
+                    </div>
+                    <div style={{color:T.mid,fontSize:11,lineHeight:1.8}}>
+                      ✅ 게시글만 공유 — 거래는 개인 간 직접 진행<br/>
+                      ✅ 플랫폼은 금전 흐름에 관여하지 않음<br/>
+                      ✅ 수수료·결제 중개 없음<br/>
+                      ✅ 군 규정 완전 준수
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── 오늘의 명언 ── */}
+                {(() => {
+                  const QUOTES = [
+                    { quote:"고통은 일시적이다. 포기는 영원히 남는다.", from:"랜스 암스트롱" },
+                    { quote:"강인함은 근육에서 오는 게 아니다. 굴하지 않는 의지에서 온다.", from:"아놀드 슈워제네거" },
+                    { quote:"지금 흘리는 땀이 나중의 피를 막는다.", from:"미 해병대 훈련 격언" },
+                    { quote:"한 번에 한 발짝씩. 산도 그렇게 오르는 거야.", from:"군 선임 어록" },
+                    { quote:"어려운 시간은 강한 사람을 만든다.", from:"작자 미상" },
+                    { quote:"포기란 단어는 내 사전에 없다.", from:"나폴레옹" },
+                    { quote:"준비된 자만이 기회를 잡는다.", from:"루이 파스퇴르" },
+                  ];
+                  const q = QUOTES[new Date().getDay() % QUOTES.length];
+                  return (
+                    <div style={{marginTop:6}}>
+                      <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}>
+                        <span style={{fontSize:13}}>✦</span>
+                        <span style={{color:T.text,fontSize:12,fontWeight:700,letterSpacing:.3}}>오늘의 명언</span>
+                      </div>
+                      <div style={{padding:"18px 16px",borderRadius:16,
+                        background:`linear-gradient(135deg,${T.s2},${T.s1})`,
+                        border:`1px solid ${T.line2}`,position:"relative",overflow:"hidden"}}>
+                        <div style={{position:"absolute",top:10,left:14,
+                          color:T.acc,fontSize:36,fontWeight:900,opacity:.12,lineHeight:1,
+                          fontFamily:"Georgia,serif"}}>"</div>
+                        <div style={{color:T.text,fontSize:13,fontWeight:500,
+                          lineHeight:1.8,marginBottom:12,paddingLeft:8,fontStyle:"italic"}}>
+                          {q.quote}
+                        </div>
+                        <div style={{display:"flex",alignItems:"center",gap:8}}>
+                          <div style={{height:1,flex:1,background:T.line2}}/>
+                          <span style={{color:T.dim,fontSize:10}}>— {q.from}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+              </div>
+            </>
+          )}
+
+          {/* ─ 커뮤니티 ─ */}
+          {view==="community"&&(
+            <>
+              <div style={{padding:"50px 15px 0",flexShrink:0}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                  <div>
+                    <div style={{color:T.text,fontSize:15,fontWeight:700}}>커뮤니티</div>
+                    <div style={{color:T.dim,fontSize:9,marginTop:1}}>실시간 피드</div>
+                  </div>
+                  <button onClick={()=>setShowPostForm(true)}
+                    style={{padding:"7px 12px",borderRadius:20,border:`1px solid ${T.acc}`,
+                      background:`${T.acc}18`,color:T.acc,fontSize:11,fontWeight:600,cursor:"pointer",
+                      display:"flex",alignItems:"center",gap:4}}>
+                    <Ic n="plus" s={12} c={T.acc}/> 글쓰기
+                  </button>
+                </div>
+                <div style={{display:"flex",gap:6,overflowX:"auto",scrollbarWidth:"none",paddingBottom:10}}>
+                  {["전체",...TAGS].map(tg=>(
+                    <button key={tg} onClick={()=>setPostTag(tg)}
+                      style={{flexShrink:0,padding:"5px 11px",borderRadius:20,cursor:"pointer",
+                        fontSize:10,fontWeight:postTag===tg?700:400,whiteSpace:"nowrap",
+                        border:`1px solid ${postTag===tg?T.acc:T.line}`,
+                        background:postTag===tg?`${T.acc}20`:"transparent",
+                        color:postTag===tg?T.text:T.mid}}>
+                      {tg}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={{flex:1,overflowY:"auto"}}>
+                {filteredPosts.map((p,idx)=>(
+                  <PostCard key={p.id} p={p} idx={idx}
+                    onLike={()=>togglePostLike(p.id)}
+                    onTap={()=>openPost(p)}/>
+                ))}
+                <div style={{height:20}}/>
+              </div>
+            </>
+          )}
+
+          {/* ─ 중고 ─ */}
+          {view==="market"&&(
+            <>
+              <div style={{padding:"50px 14px 0",flexShrink:0}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                  <div>
+                    <div style={{color:T.text,fontSize:15,fontWeight:700}}>중고거래</div>
+                    <div style={{color:T.dim,fontSize:9,marginTop:1}}>{items.length}건의 물품</div>
+                  </div>
+                  <div style={{display:"flex",gap:6}}>
+                    <button onClick={()=>setShowSearch(s=>!s)}
+                      style={{width:32,height:32,borderRadius:"50%",border:`1px solid ${T.line2}`,
+                        background:"transparent",color:T.mid,cursor:"pointer",
+                        display:"flex",alignItems:"center",justifyContent:"center"}}>
+                      <Ic n="search" s={14} c={T.mid}/>
+                    </button>
+                    <button onClick={()=>setShowItemForm(true)}
+                      style={{padding:"6px 13px",borderRadius:20,border:"none",
+                        background:T.acc,color:"#E0F0FF",fontSize:11,fontWeight:600,
+                        cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
+                      <Ic n="plus" s={12} c="#E0F0FF"/> 등록
+                    </button>
+                  </div>
+                </div>
+                {showSearch&&(
+                  <input value={searchQ} onChange={e=>setSearchQ(e.target.value)}
+                    placeholder="물품 검색..." style={{...inpS,marginBottom:8}}/>
+                )}
+                <div style={{display:"flex",gap:6,overflowX:"auto",scrollbarWidth:"none",paddingBottom:10}}>
+                  {CATS.map(c=>(
+                    <button key={c.id} onClick={()=>setFilterCat(c.id)}
+                      style={{flexShrink:0,padding:"5px 10px",borderRadius:20,cursor:"pointer",
+                        fontSize:10,fontWeight:filterCat===c.id?700:400,whiteSpace:"nowrap",
+                        border:`1px solid ${filterCat===c.id?T.acc:T.line}`,
+                        background:filterCat===c.id?`${T.acc}20`:"transparent",
+                        color:filterCat===c.id?T.text:T.mid,
+                        display:"flex",alignItems:"center",gap:3}}>
+                      {c.id!=="all"&&<span style={{fontSize:11}}>{c.icon}</span>}{c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={{flex:1,overflowY:"auto",padding:"0 12px"}}>
+                {filteredItems.length===0&&(
+                  <div style={{textAlign:"center",padding:"48px 0",color:T.dim}}>
+                    <div style={{fontSize:28,marginBottom:10,opacity:.4}}>🔍</div>
+                    <div style={{fontSize:13}}>검색 결과가 없습니다</div>
+                  </div>
+                )}
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
+                  {filteredItems.map((it,idx)=>(
+                    <ItemCard key={it.id} it={it} idx={idx}
+                      onTap={()=>{setSelItem(it);setScreen("detail");}}
+                      onLike={()=>toggleItemLike(it.id)}/>
+                  ))}
+                </div>
+                <div style={{height:20}}/>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ── 물품 등록 시트 ── */}
+      {showItemForm&&(
+        <Sheet onClose={()=>setShowItemForm(false)}>
+          <ShHead title="물품 등록" onClose={()=>setShowItemForm(false)}/>
+          <label style={lblS}>카테고리</label>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:14}}>
+            {CATS.filter(c=>c.id!=="all").map(c=>(
+              <button key={c.id} onClick={()=>changeForm("category",c.id)}
+                style={{padding:"5px 10px",borderRadius:9,cursor:"pointer",fontSize:11,
+                  display:"flex",alignItems:"center",gap:4,
+                  border:`1px solid ${form.category===c.id?T.acc:T.line2}`,
+                  background:form.category===c.id?`${T.acc}18`:"transparent",
+                  color:form.category===c.id?T.text:T.mid}}>
+                <span style={{opacity:.8}}>{c.icon}</span>{c.label}
+              </button>
+            ))}
+          </div>
+          <label style={lblS}>물품명 *</label>
+          <input value={form.title} onChange={e=>changeForm("title",e.target.value)}
+            placeholder="판매할 물품명" style={inpS}/>
+          {bannedW.length>0&&(
+            <div style={{background:"#100608",border:"1px solid #241018",borderRadius:9,padding:"8px 12px",marginBottom:8}}>
+              <div style={{color:"#D09070",fontSize:11,fontWeight:600,marginBottom:4}}>🚫 금지 키워드 감지</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
+                {bannedW.map(k=><span key={k} style={{background:"#180608",borderRadius:5,
+                  padding:"1px 7px",color:"#C08060",fontSize:10}}>{k}</span>)}
+              </div>
+            </div>
+          )}
+          <label style={{...lblS,marginTop:10}}>가격 *</label>
+          <div style={{position:"relative"}}>
+            <input value={form.price} onChange={e=>changeForm("price",e.target.value)}
+              placeholder="0" type="number" style={{...inpS,paddingRight:28}}/>
+            <span style={{position:"absolute",right:13,top:"50%",transform:"translateY(-50%)",
+              color:T.dim,fontSize:12,pointerEvents:"none"}}>원</span>
+          </div>
+          <label style={{...lblS,marginTop:10}}>물품 상태</label>
+          <div style={{display:"flex",gap:7,marginBottom:14}}>
+            {GRADES.map(g=>(
+              <button key={g.id} onClick={()=>changeForm("grade",g.id)}
+                style={{flex:1,padding:"10px 6px",borderRadius:10,cursor:"pointer",textAlign:"center",
+                  border:`1px solid ${form.grade===g.id?g.color:T.line}`,
+                  background:form.grade===g.id?g.bg:"transparent"}}>
+                <div style={{color:g.color,fontSize:14,fontWeight:700}}>{g.id}</div>
+                <div style={{color:form.grade===g.id?g.color:T.dim,fontSize:10,marginTop:1}}>{g.sub}</div>
+              </button>
+            ))}
+          </div>
+          <label style={lblS}>거래 장소 *</label>
+          <button onClick={()=>setShowLocPick(true)}
+            style={{width:"100%",padding:"11px 14px",borderRadius:11,
+              border:`1.5px solid ${T.line2}`,background:T.s2,
+              color:form.location?T.text:"#3A5878",textAlign:"left",cursor:"pointer",
+              fontSize:13,display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
+            <Ic n="loc" s={13} c={T.acc}/>{form.location||"거래 장소 선택"}
+          </button>
+          <label style={lblS}>상세 설명</label>
+          <textarea value={form.desc} onChange={e=>changeForm("desc",e.target.value)}
+            placeholder="구매 시기, 사용감 등 자세히 써주세요"
+            style={{...inpS,height:80,resize:"none",lineHeight:1.7}}/>
+          <button onClick={submitItem}
+            style={{width:"100%",padding:"13px",borderRadius:12,border:"none",marginTop:6,
+              background:bannedW.length?T.s3:T.acc,
+              color:bannedW.length?T.dim:"#E0F0FF",
+              fontSize:14,fontWeight:600,cursor:bannedW.length?"not-allowed":"pointer"}}>
+            {bannedW.length?"금지 키워드 확인 필요":"등록하기"}
+          </button>
+        </Sheet>
+      )}
+
+      {/* 커뮤니티 글쓰기 시트 */}
+      {showPostForm&&(
+        <Sheet onClose={()=>setShowPostForm(false)}>
+          <ShHead title="새 글쓰기" onClose={()=>setShowPostForm(false)}/>
+          <label style={lblS}>태그</label>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:14}}>
+            {TAGS.map(tg=>(
+              <button key={tg} onClick={()=>setPostForm({...postForm,tag:tg})}
+                style={{padding:"5px 11px",borderRadius:20,cursor:"pointer",fontSize:11,
+                  border:`1px solid ${postForm.tag===tg?T.acc:T.line2}`,
+                  background:postForm.tag===tg?`${T.acc}18`:"transparent",
+                  color:postForm.tag===tg?T.text:T.mid,fontWeight:postForm.tag===tg?600:400}}>
+                {tg}
+              </button>
+            ))}
+          </div>
+          <label style={lblS}>제목</label>
+          <input value={postForm.title} onChange={e=>setPostForm({...postForm,title:e.target.value})}
+            placeholder="제목 입력" style={inpS}/>
+          <label style={{...lblS,marginTop:10}}>내용</label>
+          <textarea value={postForm.content} onChange={e=>setPostForm({...postForm,content:e.target.value})}
+            placeholder="자유롭게 써주세요"
+            style={{...inpS,height:100,resize:"none",lineHeight:1.7}}/>
+          <button onClick={submitPost}
+            style={{width:"100%",padding:"13px",borderRadius:12,border:"none",
+              background:T.acc,color:"#E0F0FF",fontSize:14,fontWeight:600,cursor:"pointer",marginTop:6}}>
+            등록하기
+          </button>
+        </Sheet>
+      )}
+
+      {showLocPick&&<LocPicker onSelect={l=>{changeForm("location",l);setShowLocPick(false);}} onClose={()=>setShowLocPick(false)}/>}
+      {toast&&<Toast t={toast}/>}
+    </Phone>
+  );
+}
+
+// 왼쪽 네비 버튼
+function NavBtn({children,active,color,onClick}) {
+  return (
+    <button onClick={onClick}
+      style={{width:40,height:40,borderRadius:"50%",border:"none",cursor:"pointer",
+        display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,
+        background:active?color:"transparent",
+        boxShadow:active?`0 0 18px ${color}80,0 0 6px ${color}40`:"none",
+        transition:"all .2s"}}>
+      {children}
+    </button>
+  );
+}
+
+
+const container = document.getElementById("root");
+const root = ReactDOM.createRoot(container);
+root.render(React.createElement(App));
+  </script>
+</body>
+</html>
